@@ -1,9 +1,9 @@
 """Модели предметной области. Суммы в рублях, даты без времени."""
 
+import re
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-import re
 
 
 def money(value, allow_zero=False):
@@ -87,3 +87,20 @@ class Budget:
 
     def matches(self, item):
         return item.category == self.category and item.day.replace(day=1) == self.period
+
+
+@dataclass(frozen=True)
+class Goal:
+    name: str
+    target: Decimal
+    reserved: Decimal = Decimal(0)
+
+    def __post_init__(self):
+        object.__setattr__(self, "name", title(self.name))
+        object.__setattr__(self, "target", money(self.target))
+        object.__setattr__(self, "reserved", money(self.reserved, True))
+        if self.reserved > self.target:
+            raise ValueError("Нельзя отложить больше стоимости покупки")
+
+    def remaining(self):
+        return self.target - self.reserved

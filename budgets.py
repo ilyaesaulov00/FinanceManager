@@ -1,4 +1,5 @@
 from decimal import Decimal
+
 from models import Budget
 from operations import validate
 

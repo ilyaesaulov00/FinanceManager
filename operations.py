@@ -1,4 +1,5 @@
 from decimal import Decimal
+
 from models import Transaction, money
 
 
