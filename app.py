@@ -3,135 +3,142 @@ from datetime import date
 import psycopg
 import streamlit as st
 
+import budgets
 import db
-from budgets import calculate
+import operations
 from goals import forecast
-from operations import available, balance, find
 
 
 def rub(amount):
     return f"{amount:,.2f} ₽".replace(",", " ").replace(".", ",")
 
 
-def main():
-    st.set_page_config(page_title="Мои финансы", page_icon="📊", layout="wide")
-    today = date.today()
-    page = st.sidebar.radio("Мои финансы", ["Обзор", "Операции", "Бюджеты", "Цель"])
-    st.sidebar.caption("Личный бюджет · RUB")
-    st.title(page)
-    snapshot = db.read()
-    cats, items, limits, goal = snapshot
-    expenses = [i for i, c in cats.items() if not c.is_income()]
-    reserved = goal.reserved if goal else 0
-    a, b, c = st.columns(3)
-    a.metric("Общий баланс", rub(balance(items)))
-    b.metric("В резерве", rub(reserved))
-    c.metric("Доступно", rub(available(items, reserved)))
-
-    def submit(action, **kwargs):
-        db.apply(snapshot, action, **kwargs)
-        st.session_state["notice"] = "Изменения сохранены"
-        st.rerun()
-
-    def label(i):
-        return cats[i].name
-
-    if "notice" in st.session_state:
-        st.success(st.session_state.pop("notice"))
-    if page in ("Обзор", "Операции"):
-        selected = None
-        if page == "Операции":
-            by_id = {
-                t.id: f"№{t.id} · {t.day} · {t.category.name} · {rub(t.signed())}"
-                for t in items
+def history(items):
+    if not items:
+        st.info("Операций нет. Добавьте доход или измените фильтры.")
+        return
+    st.dataframe(
+        [
+            {
+                "Дата": t.day.strftime("%d.%m.%Y"),
+                "Категория": t.category.name,
+                "Сумма": rub(t.signed()),
+                "Комментарий": t.note,
             }
-            number = st.selectbox(
-                "Запись",
-                [None, *by_id],
-                format_func=lambda i: by_id.get(i, "Новая операция"),
-            )
-            if number is not None:
-                selected = find(items, number)
-        with st.form(
-            f"operation_{selected.id if selected else 0}", clear_on_submit=not selected
+            for t in items
+        ],
+        hide_index=True,
+        use_container_width=True,
+    )
+
+
+def edit_form(cats, submit, selected=None):
+    number = selected.id if selected else None
+    with st.form(f"operation_{number}"):
+        left, right = st.columns(2)
+        idx = list(cats.values()).index(selected.category) if selected else 0
+        cat = left.selectbox(
+            "Категория",
+            list(cats),
+            index=idx,
+            format_func=lambda i: (
+                ("＋ " if cats[i].is_income() else "− ") + cats[i].name
+            ),
+        )
+        amount = right.text_input("Сумма, ₽", str(selected.amount) if selected else "")
+        day = left.date_input(
+            "Дата",
+            selected.day if selected else date.today(),
+            max_value=date.today(),
+            min_value=date(1900, 1, 1),
+        )
+        note = right.text_input(
+            "Комментарий", selected.note if selected else "", max_chars=250
+        )
+        repeat = st.checkbox("Разрешить повтор одинаковой операции")
+        if st.form_submit_button(
+            "Сохранить изменения" if selected else "Добавить операцию", type="primary"
         ):
-            left, right = st.columns(2)
-            options = list(cats.values())
-            idx = options.index(selected.category) if selected else 0
-            cat = left.selectbox(
-                "Категория",
-                list(cats),
-                index=idx,
-                format_func=lambda i: (
-                    ("＋ " if cats[i].is_income() else "− ") + label(i)
-                ),
+            submit(
+                "save",
+                cat_id=cat,
+                amount=amount,
+                day=day,
+                note=note,
+                number=number,
+                confirm_repeat=repeat,
             )
-            amount = right.text_input(
-                "Сумма, ₽", str(selected.amount) if selected else ""
-            )
-            day = left.date_input(
-                "Дата",
-                selected.day if selected else today,
-                max_value=today,
-                min_value=date(1900, 1, 1),
-            )
-            note = right.text_input(
-                "Комментарий", selected.note if selected else "", max_chars=250
-            )
-            if st.form_submit_button(
-                "Сохранить" if selected else "Добавить операцию", type="primary"
-            ):
-                submit(
-                    "save",
-                    cat_id=cat,
-                    amount=amount,
-                    day=day,
-                    note=note,
-                    number=selected.id if selected else None,
-                )
-        if selected and st.checkbox(
-            "Подтверждаю удаление", key=f"confirm{selected.id}"
+    if selected and st.checkbox("Подтверждаю удаление", key=f"confirm{number}"):
+        if st.button("Удалить операцию"):
+            submit("delete", number=number)
+
+
+def journal(cats, items, submit):
+    a, b, c = st.columns([2, 1, 1])
+    text = a.text_input("Поиск по категории или комментарию")
+    kind = b.selectbox("Тип", ["Все", "Доходы", "Расходы"])
+    dates = c.date_input(
+        "Период", value=[], min_value=date(1900, 1, 1), max_value=date.today()
+    )
+    if len(dates) == 1:
+        st.info("Выберите дату окончания периода")
+        return
+    start, end = dates or (None, None)
+    filtered = operations.search(
+        items, text, {"Доходы": "income", "Расходы": "expense"}.get(kind), start, end
+    )
+    history(filtered)
+    labels = {
+        t.id: f"№{t.id} · {t.day} · {t.category.name} · {rub(t.signed())}"
+        for t in filtered
+    }
+    number = st.selectbox(
+        "Добавление и редактирование",
+        [None, *labels],
+        format_func=lambda i: labels.get(i, "Новая операция"),
+    )
+    edit_form(
+        cats, submit, operations.find(filtered, number) if number is not None else None
+    )
+
+
+def budget_page(cats, items, limits, submit):
+    a, b = st.columns(2)
+    period = a.date_input("Любой день нужного месяца", date.today()).replace(day=1)
+    query = b.text_input("Поиск по названию категории")
+    choices = {i: c.name for i, c in cats.items() if not c.is_income()}
+    if not choices:
+        st.info("Нет категорий расходов")
+        return
+    cat = st.selectbox(
+        "Категория для настройки лимита", list(choices), format_func=choices.get
+    )
+    existing = next(
+        (x for x in limits if x.period == period and x.category == cats[cat]), None
+    )
+    key = f"{cat}_{period}_{existing.limit if existing else 'new'}"
+    with st.form("limit" + key):
+        amount = st.text_input(
+            "Лимит на месяц, ₽", str(existing.limit) if existing else ""
+        )
+        if st.form_submit_button(
+            "Изменить лимит" if existing else "Создать лимит", type="primary"
         ):
-            if st.button("Удалить операцию"):
-                submit("delete", number=selected.id)
-        st.subheader("Последние операции" if page == "Обзор" else "История операций")
-        if items:
-            st.dataframe(
-                [
-                    {
-                        "Дата": t.day,
-                        "Категория": t.category.name,
-                        "Сумма": rub(t.signed()),
-                        "Комментарий": t.note,
-                    }
-                    for t in (items[:10] if page == "Обзор" else items)
-                ],
-                hide_index=True,
-                use_container_width=True,
+            submit(
+                "budget" if existing else "add_budget",
+                cat_id=cat,
+                day=period,
+                amount=amount,
             )
-        else:
-            st.info("Добавьте первый доход, чтобы начать учёт.")
-    elif page == "Бюджеты":
-        period = st.date_input("Любой день нужного месяца", today).replace(day=1)
-        with st.form("limit"):
-            cat = st.selectbox("Категория расходов", expenses, format_func=label)
-            amount = st.text_input("Лимит на месяц, ₽")
-            if st.form_submit_button("Установить или обновить лимит"):
-                submit(
-                    "budget"
-                    if any(
-                        b.category == cats[cat] and b.period == period for b in limits
-                    )
-                    else "add_budget",
-                    cat_id=cat,
-                    day=period,
-                    amount=amount,
-                )
-        relevant = [limit for limit in limits if limit.period == period]
-        if not relevant:
-            st.info("В этом месяце лимитов пока нет.")
-        for limit in relevant:
-            total, left, percent, status = calculate(limit, items)
+    if existing and st.checkbox("Подтверждаю удаление лимита", key="del" + key):
+        if st.button("Удалить лимит"):
+            submit("delete_budget", cat_id=cat, day=period)
+    visible = budgets.search(limits, query, period)
+    if not visible:
+        st.info("Лимитов за этот месяц по выбранным условиям нет.")
+    for limit in visible:
+        total, left, percent, status = budgets.calculate(limit, items)
+        with st.container(border=True):
             st.subheader(limit.category.name)
             st.progress(min(float(percent) / 100, 1.0))
             st.write(f"{rub(total)} из {rub(limit.limit)} · {percent}%")
@@ -139,7 +146,17 @@ def main():
                 st.error(f"{status} на {rub(-left)}")
             else:
                 st.write(f"{status} · Осталось {rub(left)}")
-    elif not goal:
+
+
+def goal_page(cats, items, goal, submit):
+    today = date.today()
+    expenses = [i for i, c in cats.items() if not c.is_income()]
+    reserved = goal.reserved if goal else 0
+
+    def label(i):
+        return cats[i].name
+
+    if not goal:
         with st.form("newgoal"):
             name = st.text_input("На что копим?", max_chars=100)
             amount = st.text_input("Стоимость, ₽")
@@ -171,11 +188,58 @@ def main():
                 submit("cancel")
 
 
+def main():
+    st.set_page_config(page_title="Мои финансы", page_icon="📊", layout="wide")
+    st.sidebar.title("Мои финансы")
+    page = st.sidebar.radio("Раздел", ["Обзор", "Операции", "Бюджеты", "Цель"])
+    st.sidebar.caption("Личный бюджет · RUB")
+    st.title(page)
+    snapshot = db.read()
+    previous = st.session_state.get("snapshot", snapshot)
+    st.session_state["snapshot"] = snapshot
+    cats, items, limits, goal = snapshot
+    if not cats:
+        st.warning("Нет категорий. Перезапустите приложение через run.py.")
+        return
+    reserved = goal.reserved if goal else 0
+    a, b, c = st.columns(3)
+    a.metric("Общий баланс", rub(operations.balance(items)))
+    b.metric("В резерве", rub(reserved))
+    c.metric("Доступно", rub(operations.available(items, reserved)))
+    if "notice" in st.session_state:
+        st.success(st.session_state.pop("notice"))
+
+    def submit(action, **kwargs):
+        if previous != snapshot:
+            raise ValueError(
+                "Данные изменились в другой вкладке. Проверьте форму и повторите."
+            )
+        db.apply(snapshot, action, **kwargs)
+        del st.session_state["snapshot"]
+        st.session_state["notice"] = "Изменения сохранены"
+        st.rerun()
+
+    if page == "Обзор":
+        edit_form(cats, submit)
+        st.subheader("Последние операции")
+        history(items[:10])
+    elif page == "Операции":
+        journal(cats, items, submit)
+    elif page == "Бюджеты":
+        budget_page(cats, items, limits, submit)
+    else:
+        goal_page(cats, items, goal, submit)
+
+
 if __name__ == "__main__":
     try:
         main()
     except ValueError as exc:
         st.warning(str(exc))
+    except psycopg.IntegrityError:
+        st.error(
+            "Проверьте уникальность записи и связь с категорией. Изменения отменены."
+        )
     except psycopg.Error:
         st.error(
             "Ошибка PostgreSQL. Проверьте подключение и обновите страницу перед повтором."

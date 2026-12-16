@@ -30,4 +30,5 @@ INSERT INTO categories(name,type)
  ('Техника','expense'),('Развлечения','expense'),('Прочие расходы','expense')
 ) AS seed(name,kind)
  WHERE NOT EXISTS (SELECT 1 FROM categories c WHERE c.name=seed.name)
+ ORDER BY seed.kind DESC, seed.name
  ON CONFLICT(name) DO NOTHING;
