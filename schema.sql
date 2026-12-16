@@ -23,8 +23,11 @@ CREATE TABLE IF NOT EXISTS goals (
  target_amount numeric(14,2) NOT NULL CHECK(target_amount>0),
  reserved_amount numeric(14,2) NOT NULL CHECK(reserved_amount BETWEEN 0 AND target_amount)
 );
-INSERT INTO categories(name,type) VALUES
+INSERT INTO categories(name,type)
+ SELECT seed.name,seed.kind FROM (VALUES
  ('Зарплата','income'),('Стипендия','income'),('Прочие доходы','income'),
  ('Продукты','expense'),('Транспорт','expense'),('Жильё','expense'),
  ('Техника','expense'),('Развлечения','expense'),('Прочие расходы','expense')
+) AS seed(name,kind)
+ WHERE NOT EXISTS (SELECT 1 FROM categories c WHERE c.name=seed.name)
  ON CONFLICT(name) DO NOTHING;

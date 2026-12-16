@@ -7,7 +7,7 @@ import psycopg
 
 import goals
 from models import Budget, Category, Goal, Transaction
-from operations import change
+from operations import change, duplicate
 
 
 def connect(database=None):
@@ -154,17 +154,10 @@ def apply(
                 category,
                 amount,
                 day,
-                note.strip(),
+                note.strip() if isinstance(note, str) else note,
             )
             change(items, number, item, reserved)
-            if not confirm_repeat and any(
-                t.id != item.id
-                and t.day == item.day
-                and t.category == category
-                and t.amount == item.amount
-                and t.note.strip().casefold() == item.note.casefold()
-                for t in items
-            ):
+            if not confirm_repeat and duplicate(items, item):
                 raise ValueError(
                     "Такая операция уже есть. Подтвердите повтор, если это отдельная покупка или доход"
                 )

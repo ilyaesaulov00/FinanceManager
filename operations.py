@@ -64,3 +64,15 @@ def search(items, query="", kind=None, start=None, end=None):
         and (not end or t.day <= end)
         and text in (t.category.name + " " + t.note).casefold()
     ]
+
+
+def duplicate(items, item):
+    """Совпавшие покупки можно сохранить после явного подтверждения."""
+    return any(
+        t.id != item.id
+        and t.day == item.day
+        and t.category == item.category
+        and t.amount == item.amount
+        and t.note.strip().casefold() == item.note.strip().casefold()
+        for t in items
+    )
