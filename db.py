@@ -58,63 +58,121 @@ def new_id(db):
     ).fetchone()[0]
 
 
-def save_item(db, item, cat_id):
-    db.execute(
-        """INSERT INTO transactions(id,category_id,amount,transaction_date,description)
-      VALUES (%s,%s,%s,%s,%s) ON CONFLICT(id) DO UPDATE SET category_id=excluded.category_id,
-      amount=excluded.amount,transaction_date=excluded.transaction_date,description=excluded.description""",
-        (item.id, cat_id, item.amount, item.day, item.note),
-    )
+def save_item(db, item, cat_id, editing=False):
+    params = (cat_id, item.amount, item.day, item.note, item.id)
+    if editing:
+        db.execute(
+            """UPDATE transactions SET category_id=%s,amount=%s,
+            transaction_date=%s,description=%s WHERE id=%s""",
+            params,
+        )
+    else:
+        db.execute(
+            """INSERT INTO transactions(category_id,amount,transaction_date,description,id)
+            VALUES (%s,%s,%s,%s,%s)""",
+            params,
+        )
 
 
-def apply(snapshot, action, cat_id=None, amount=None, day=None, note="", number=None):
+def write_limit(db, action, cat_id, category, day, amount, limits):
+    from models import check_date
+    import budgets
+
+    period = check_date(day).replace(day=1)
+    if action == "add_budget":
+        limit = Budget(category, period, amount)
+        if limit.category in [b.category for b in budgets.search(limits, month=period)]:
+            raise ValueError("Лимит уже существует. Выберите его для изменения")
+        db.execute(
+            "INSERT INTO budgets(category_id,period,limit_amount) VALUES (%s,%s,%s)",
+            (cat_id, period, limit.limit),
+        )
+        return
+    budgets.find(limits, category, period)
+    if action == "delete_budget":
+        db.execute(
+            "DELETE FROM budgets WHERE category_id=%s AND period=%s", (cat_id, period)
+        )
+    else:
+        limit = Budget(category, period, amount)
+        db.execute(
+            "UPDATE budgets SET limit_amount=%s WHERE category_id=%s AND period=%s",
+            (limit.limit, cat_id, period),
+        )
+
+
+def write_goal(db, action, goal, items, amount, note, category, day, cat_id):
+    if action == "create":
+        goal = goals.create(goal, note, amount)
+    elif action == "reserve":
+        goal = goals.reserve(goal, amount, items)
+    elif action == "release":
+        goal = goals.release(goal, amount)
+    elif action == "cancel":
+        goals.require(goal)
+        goal = None
+    elif action == "buy":
+        result, goal = goals.purchase(goal, items, category, day, new_id(db))
+        save_item(db, result[-1], cat_id)
+    else:
+        raise ValueError("Неизвестная команда")
+    if goal is None:
+        db.execute("DELETE FROM goals WHERE id=1")
+    else:
+        db.execute(
+            """INSERT INTO goals(id,name,target_amount,reserved_amount)
+            VALUES (1,%s,%s,%s) ON CONFLICT(id) DO UPDATE SET
+            reserved_amount=excluded.reserved_amount""",
+            (goal.name, goal.target, goal.reserved),
+        )
+
+
+def apply(
+    snapshot,
+    action,
+    cat_id=None,
+    amount=None,
+    day=None,
+    note="",
+    number=None,
+    confirm_repeat=False,
+):
     with connect() as db:
         db.execute("SELECT pg_advisory_xact_lock(284109)")
         current = load(db)
         if current != snapshot:
             raise ValueError("Данные изменились в другой вкладке. Обновите страницу")
-        cats, items, _limits, goal = current
+        cats, items, limits, goal = current
         category = cats.get(cat_id)
-        if action in ("save", "budget", "buy") and category is None:
+        limit_actions = ("add_budget", "budget", "delete_budget")
+        if action in ("save", "buy", *limit_actions) and category is None:
             raise ValueError("Категория не найдена")
         reserved = goal.reserved if goal else 0
         if action == "save":
             item = Transaction(
-                new_id(db) if number is None else number, category, amount, day, note
+                new_id(db) if number is None else number,
+                category,
+                amount,
+                day,
+                note.strip(),
             )
             change(items, number, item, reserved)
-            save_item(db, item, cat_id)
+            if not confirm_repeat and any(
+                t.id != item.id
+                and t.day == item.day
+                and t.category == category
+                and t.amount == item.amount
+                and t.note.strip().casefold() == item.note.casefold()
+                for t in items
+            ):
+                raise ValueError(
+                    "Такая операция уже есть. Подтвердите повтор, если это отдельная покупка или доход"
+                )
+            save_item(db, item, cat_id, number is not None)
         elif action == "delete":
             change(items, number, None, reserved)
             db.execute("DELETE FROM transactions WHERE id=%s", (number,))
-        elif action == "budget":
-            limit = Budget(category, day, amount)
-            db.execute(
-                """INSERT INTO budgets(category_id,period,limit_amount) VALUES (%s,%s,%s)
-            ON CONFLICT(category_id,period) DO UPDATE SET limit_amount=excluded.limit_amount""",
-                (cat_id, limit.period, limit.limit),
-            )
+        elif action in limit_actions:
+            write_limit(db, action, cat_id, category, day, amount, limits)
         else:
-            if action == "create":
-                goal = goals.create(goal, note, amount)
-            elif action == "reserve":
-                goal = goals.reserve(goal, amount, items)
-            elif action == "release":
-                goal = goals.release(goal, amount)
-            elif action == "cancel":
-                goals.require(goal)
-                goal = None
-            elif action == "buy":
-                result, goal = goals.purchase(goal, items, category, day, new_id(db))
-                save_item(db, result[-1], cat_id)
-            else:
-                raise ValueError("Неизвестная команда")
-            if goal is None:
-                db.execute("DELETE FROM goals WHERE id=1")
-            else:
-                db.execute(
-                    """INSERT INTO goals(id,name,target_amount,reserved_amount)
-                VALUES (1,%s,%s,%s) ON CONFLICT(id) DO UPDATE SET
-                reserved_amount=excluded.reserved_amount""",
-                    (goal.name, goal.target, goal.reserved),
-                )
+            write_goal(db, action, goal, items, amount, note, category, day, cat_id)

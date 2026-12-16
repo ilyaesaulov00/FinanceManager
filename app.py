@@ -117,7 +117,16 @@ def main():
             cat = st.selectbox("Категория расходов", expenses, format_func=label)
             amount = st.text_input("Лимит на месяц, ₽")
             if st.form_submit_button("Установить или обновить лимит"):
-                submit("budget", cat_id=cat, day=period, amount=amount)
+                submit(
+                    "budget"
+                    if any(
+                        b.category == cats[cat] and b.period == period for b in limits
+                    )
+                    else "add_budget",
+                    cat_id=cat,
+                    day=period,
+                    amount=amount,
+                )
         relevant = [limit for limit in limits if limit.period == period]
         if not relevant:
             st.info("В этом месяце лимитов пока нет.")

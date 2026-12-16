@@ -48,3 +48,19 @@ def change(items, number, new, reserved=0):
             "Недостаточно доступных денег. Проверьте сумму или снимите резерв"
         )
     return result
+
+
+def search(items, query="", kind=None, start=None, end=None):
+    """Фильтр истории по включительным датам и тексту."""
+    validate(items)
+    if start and end and start > end:
+        raise ValueError("Начало периода позже окончания")
+    text = query.strip().casefold()
+    return [
+        t
+        for t in items
+        if (not kind or t.category.kind == kind)
+        and (not start or t.day >= start)
+        and (not end or t.day <= end)
+        and text in (t.category.name + " " + t.note).casefold()
+    ]
