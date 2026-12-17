@@ -9,7 +9,7 @@ import operations
 from goals import forecast
 
 
-from views import rub, filters, analytics
+from views import audit, rub, filters, analytics
 
 
 def history(items):
@@ -168,7 +168,9 @@ def goal_page(cats, items, goal, submit):
                 submit("release", amount=amount)
         if not goal.remaining():
             cat = st.selectbox("Категория покупки", expenses, format_func=label)
-            if st.button("Подтвердить покупку и записать расход", type="primary"):
+            if st.checkbox("Подтверждаю списание и закрытие цели") and st.button(
+                "Подтвердить покупку и записать расход", type="primary"
+            ):
                 submit("buy", cat_id=cat, day=today)
         if st.checkbox("Освободить весь резерв без покупки"):
             if st.button("Отменить цель"):
@@ -179,7 +181,7 @@ def main():
     st.set_page_config(page_title="Мои финансы", page_icon="📊", layout="wide")
     st.sidebar.title("Мои финансы")
     page = st.sidebar.radio(
-        "Раздел", ["Обзор", "Операции", "Бюджеты", "Цель", "Аналитика"]
+        "Раздел", ["Обзор", "Операции", "Бюджеты", "Цель", "Аналитика", "Журнал"]
     )
     st.sidebar.caption("Личный бюджет · RUB")
     st.title(page)
@@ -216,6 +218,8 @@ def main():
         journal(cats, items, submit)
     elif page == "Бюджеты":
         budget_page(cats, items, limits, submit)
+    elif page == "Журнал":
+        audit(db.events())
     elif page == "Аналитика":
         analytics(items)
     else:

@@ -1,6 +1,7 @@
 """Доступ к локальной базе. Одна команда пользователя — одна транзакция."""
 
 import os
+from datetime import date
 from pathlib import Path
 
 import psycopg
@@ -127,7 +128,7 @@ def write_goal(db, action, goal, items, amount, note, category, day, cat_id):
         )
 
 
-def apply(
+def _apply(
     snapshot,
     action,
     cat_id=None,
@@ -169,3 +170,50 @@ def apply(
             write_limit(db, action, cat_id, category, day, amount, limits)
         else:
             write_goal(db, action, goal, items, amount, note, category, day, cat_id)
+
+
+def apply(
+    snapshot,
+    action,
+    cat_id=None,
+    amount=None,
+    day=None,
+    note="",
+    number=None,
+    confirm_repeat=False,
+):
+    """Отказ фиксируется только после отката основной транзакции."""
+    try:
+        _apply(snapshot, action, cat_id, amount, day, note, number, confirm_repeat)
+    except (ValueError, psycopg.IntegrityError, psycopg.errors.RaiseException):
+        if action in ("save", "delete"):
+            entity = "transactions"
+            key = number
+        elif action in ("budget", "add_budget", "delete_budget"):
+            entity = "budgets"
+            key = None
+        else:
+            entity = "goals"
+            key = 1
+        with connect() as conn:
+            if entity == "budgets" and isinstance(day, date):
+                row = conn.execute(
+                    "SELECT id FROM budgets WHERE category_id=%s AND period=%s",
+                    (cat_id, day.replace(day=1)),
+                ).fetchone()
+                key = row[0] if row else None
+            conn.execute(
+                "INSERT INTO audit_log(action,entity,object_id,result) VALUES (%s,%s,%s,'Отказ')",
+                (
+                    "edit" if action == "save" and number is not None else action,
+                    entity,
+                    key,
+                ),
+            )
+        raise
+
+
+def events():
+    with connect() as conn:
+        return conn.execute("""SELECT created_at,action,entity,object_id,result,
+          before_data::text,after_data::text FROM audit_log ORDER BY id DESC""").fetchall()

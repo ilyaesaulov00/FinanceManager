@@ -149,3 +149,72 @@ def analytics(items):
             months,
             *dates,
         )
+
+
+def audit(events):
+    entities = {"transactions": "Операция", "goals": "Цель", "budgets": "Бюджет"}
+    actions = {
+        "INSERT": "Создание",
+        "UPDATE": "Изменение",
+        "DELETE": "Удаление",
+        "save": "Создание",
+        "edit": "Изменение",
+        "delete": "Удаление",
+        "budget": "Изменение",
+        "add_budget": "Создание",
+        "delete_budget": "Удаление",
+        "create": "Создание",
+        "cancel": "Отмена",
+        "reserve": "Пополнение",
+        "release": "Снятие",
+        "buy": "Покупка",
+    }
+    if not events:
+        st.info("Журнал пока пуст. Здесь появятся изменения данных.")
+        return
+    a, b, c = st.columns(3)
+    obj = a.selectbox("Объект", ["Все", *entities.values()])
+    action = b.selectbox("Действие", ["Все", *dict.fromkeys(actions.values())])
+    result = c.selectbox("Результат", ["Все", "Успех", "Отказ"])
+    rows = []
+    for stamp, verb, entity, key, status, before, after in events:
+        label = entities.get(entity, entity)
+        what = actions.get(verb, verb)
+        if (
+            obj not in ("Все", label)
+            or action not in ("Все", what)
+            or result not in ("Все", status)
+        ):
+            continue
+        rows.append(
+            {
+                "Время": stamp.astimezone().strftime("%d.%m.%Y %H:%M:%S %z"),
+                "Действие": what,
+                "Объект": label,
+                "ID": str(key) if key else "—",
+                "Результат": status,
+                "До": before or "—",
+                "После": after or "—",
+            }
+        )
+    st.caption(f"Событий: {len(rows)} · Локальный режим без авторизации")
+    if not rows:
+        st.info("По выбранным условиям записей нет.")
+        return
+    st.dataframe(
+        [{k: v for k, v in r.items() if k not in ("До", "После")} for r in rows],
+        hide_index=True,
+        use_container_width=True,
+        height=310,
+    )
+    selected = st.selectbox(
+        "Подробности события",
+        range(len(rows)),
+        format_func=lambda i: f"{i + 1}. " + " · ".join(list(rows[i].values())[:5]),
+    )
+    for col, name in zip(st.columns(2), ("До", "После")):
+        col.markdown("**" + name + "**")
+        if rows[selected][name] == "—":
+            col.caption("Нет значения")
+        else:
+            col.json(rows[selected][name])

@@ -32,3 +32,29 @@ INSERT INTO categories(name,type)
  WHERE NOT EXISTS (SELECT 1 FROM categories c WHERE c.name=seed.name)
  ORDER BY seed.kind DESC, seed.name
  ON CONFLICT(name) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS audit_log (
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ action text NOT NULL,
+ entity text NOT NULL,
+ object_id integer,
+ result text NOT NULL,
+ before_data jsonb,
+ after_data jsonb
+);
+
+CREATE OR REPLACE FUNCTION finance_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ INSERT INTO audit_log(action,entity,object_id,result,before_data,after_data)
+ VALUES (TG_OP,TG_TABLE_NAME,COALESCE(NEW.id,OLD.id),'Успех',to_jsonb(OLD),to_jsonb(NEW));
+ RETURN NULL;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER audit_transactions AFTER INSERT OR UPDATE OR DELETE
+ ON transactions FOR EACH ROW EXECUTE FUNCTION finance_audit();
+CREATE OR REPLACE TRIGGER audit_budgets AFTER INSERT OR UPDATE OR DELETE
+ ON budgets FOR EACH ROW EXECUTE FUNCTION finance_audit();
+CREATE OR REPLACE TRIGGER audit_goals AFTER INSERT OR UPDATE OR DELETE
+ ON goals FOR EACH ROW EXECUTE FUNCTION finance_audit();
