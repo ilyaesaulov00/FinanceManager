@@ -9,8 +9,7 @@ import operations
 from goals import forecast
 
 
-def rub(amount):
-    return f"{amount:,.2f} ₽".replace(",", " ").replace(".", ",")
+from views import rub, filters, analytics
 
 
 def history(items):
@@ -74,19 +73,7 @@ def edit_form(cats, submit, selected=None):
 
 
 def journal(cats, items, submit):
-    a, b, c = st.columns([2, 1, 1])
-    text = a.text_input("Поиск по категории или комментарию")
-    kind = b.selectbox("Тип", ["Все", "Доходы", "Расходы"])
-    dates = c.date_input(
-        "Период", value=[], min_value=date(1900, 1, 1), max_value=date.today()
-    )
-    if len(dates) == 1:
-        st.info("Выберите дату окончания периода")
-        return
-    start, end = dates or (None, None)
-    filtered = operations.search(
-        items, text, {"Доходы": "income", "Расходы": "expense"}.get(kind), start, end
-    )
+    filtered = filters(cats, items)
     history(filtered)
     labels = {
         t.id: f"№{t.id} · {t.day} · {t.category.name} · {rub(t.signed())}"
@@ -191,7 +178,9 @@ def goal_page(cats, items, goal, submit):
 def main():
     st.set_page_config(page_title="Мои финансы", page_icon="📊", layout="wide")
     st.sidebar.title("Мои финансы")
-    page = st.sidebar.radio("Раздел", ["Обзор", "Операции", "Бюджеты", "Цель"])
+    page = st.sidebar.radio(
+        "Раздел", ["Обзор", "Операции", "Бюджеты", "Цель", "Аналитика"]
+    )
     st.sidebar.caption("Личный бюджет · RUB")
     st.title(page)
     snapshot = db.read()
@@ -227,6 +216,8 @@ def main():
         journal(cats, items, submit)
     elif page == "Бюджеты":
         budget_page(cats, items, limits, submit)
+    elif page == "Аналитика":
+        analytics(items)
     else:
         goal_page(cats, items, goal, submit)
 
