@@ -130,6 +130,30 @@ class StorageTests(unittest.TestCase):
             db.apply(state, "buy", self.food, day=today)
         self.assertEqual(db.read(), state)
 
+    def test_audit_and_totals(self):
+        from reports import summary
+
+        self.income()
+        db.apply(db.read(), "save", self.food, 100, today, "Кафе")
+        item = next(t for t in db.read()[1] if not t.category.is_income())
+        db.apply(db.read(), "save", self.food, 150, today, "Кафе", number=item.id)
+        event = db.events()[0]
+        self.assertEqual(event[1:5], ("UPDATE", "transactions", item.id, "Успех"))
+        self.assertIn("100.00", event[5])
+        self.assertIn("150.00", event[6])
+        self.assertEqual(summary(db.read()[1], today, today)[0]["Разница"], 29850)
+        db.apply(db.read(), "delete", number=item.id)
+        db.init()
+        self.assertEqual(db.events()[0][1], "DELETE")
+        self.assertEqual(len(db.events()), 4)
+        self.assertEqual(summary(db.read()[1], today, today)[0]["Разница"], 30000)
+
+    def test_rejected_action(self):
+        with self.assertRaises(ValueError):
+            db.apply(db.read(), "save", self.food, 100, today)
+        self.assertEqual(db.events()[0][4], "Отказ")
+        self.assertEqual(db.read()[1], [])
+
 
 if __name__ == "__main__":
     if not os.getenv("PGPASSWORD"):

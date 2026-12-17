@@ -1,3 +1,4 @@
+import os
 from datetime import date
 
 import psycopg
@@ -183,7 +184,11 @@ def main():
     page = st.sidebar.radio(
         "Раздел", ["Обзор", "Операции", "Бюджеты", "Цель", "Аналитика", "Журнал"]
     )
-    st.sidebar.caption("Личный бюджет · RUB")
+    st.sidebar.caption(
+        "Демо · учебные данные"
+        if os.getenv("PGDATABASE") == "finance_demo"
+        else "Личный бюджет · RUB"
+    )
     st.title(page)
     snapshot = db.read()
     previous = st.session_state.get("snapshot", snapshot)
