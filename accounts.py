@@ -259,9 +259,9 @@ def mark_read(number=None):
             raise ValueError("Уведомление недоступно или уже прочитано")
 
 
-def provision(login,password,name,role):
+def provision(login, password, name, role):
     with db.connect() as conn:
-        admin=require(conn,"admin")
+        admin = require(conn, "admin")
         if role not in ROLES:
             raise ValueError("Неизвестная роль")
-        return _create(conn,login,password,name,role,admin.id)
+        return _create(conn, login, password, name, role, admin.id)

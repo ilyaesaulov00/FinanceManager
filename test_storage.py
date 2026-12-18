@@ -22,7 +22,7 @@ today = date.today()
     __name__ == "__main__" or os.getenv("FINANCE_TEST_DB") == "1",
     "Запустите python test_storage.py",
 )
-class StorageTests(unittest.TestCase):
+class DatabaseCase(unittest.TestCase):
     def setUp(self):
         real_connect = db.connect
         schema = sql.Identifier("test_" + uuid4().hex)
@@ -52,6 +52,181 @@ class StorageTests(unittest.TestCase):
     def income(self):
         db.apply(db.read(), "save", self.salary, 30000, today, "Аванс")
 
+
+class AccessTests(DatabaseCase):
+    def second(self, role="user"):
+        uid = accounts.provision("second", self.password, "Участник", role)
+        accounts.session.set(accounts.login("second", self.password))
+        return uid
+
+    def test_login(self):
+        self.assertEqual(accounts.me().role, "admin")
+        self.assertEqual(accounts.me().login, "owner")
+
+    def test_wrong_password(self):
+        with self.assertRaises(ValueError):
+            accounts.login("owner", uuid4().hex)
+
+    def test_registration(self):
+        accounts.register("newbie", self.password)
+        accounts.session.set(accounts.login("NEWBIE", self.password))
+        self.assertEqual(accounts.me().role, "user")
+
+    def test_unique(self):
+        with self.assertRaises(ValueError):
+            accounts.register(" OWNER ", self.password)
+
+    def test_hash(self):
+        accounts.register("second", self.password)
+        with db.connect() as conn:
+            values = conn.execute("SELECT password_hash FROM users").fetchall()
+        self.assertNotEqual(values[0], values[1])
+        self.assertTrue(all(self.password != r[0] for r in values))
+
+    def test_logout(self):
+        accounts.logout()
+        accounts.session.set(self.token)
+        with self.assertRaises(PermissionError):
+            db.read()
+
+    def test_password(self):
+        new = uuid4().hex
+        accounts.change_password(self.password, new)
+        with self.assertRaises(PermissionError):
+            accounts.me()
+        with self.assertRaises(ValueError):
+            accounts.login("owner", self.password)
+        self.assertTrue(accounts.login("owner", new))
+
+    def test_profile(self):
+        accounts.profile("Новое имя")
+        db.init()
+        self.assertEqual(accounts.me().name, "Новое имя")
+
+    def test_last_admin(self):
+        for role, blocked in [("admin", True), ("user", False), ("observer", False)]:
+            with self.assertRaises(ValueError):
+                accounts.manage(accounts.me().id, role, blocked)
+
+    def test_lock(self):
+        uid = self.second()
+        old = accounts.session.get()
+        accounts.session.set(self.token)
+        accounts.manage(uid, "user", True)
+        with self.assertRaises(ValueError):
+            accounts.login("second", self.password)
+        accounts.session.set(old)
+        with self.assertRaises(PermissionError):
+            db.read()
+        accounts.session.set(self.token)
+        accounts.manage(uid, "user", False)
+        self.assertTrue(accounts.login("second", self.password))
+
+    def test_admin_only(self):
+        uid = self.second()
+        with self.assertRaises(PermissionError):
+            accounts.manage(uid, "admin", False)
+        with self.assertRaises(PermissionError):
+            accounts.directory()
+        with self.assertRaises(PermissionError):
+            accounts.activity(1)
+
+    def test_role_change(self):
+        uid = self.second()
+        old = accounts.session.get()
+        accounts.session.set(self.token)
+        accounts.manage(uid, "observer", False)
+        accounts.session.set(old)
+        with self.assertRaises(PermissionError):
+            db.read()
+        accounts.session.set(accounts.login("second", self.password))
+        self.assertEqual(accounts.me().role, "observer")
+        self.assertEqual(accounts.inbox()[0][1], "Роль")
+
+    def test_observer(self):
+        self.second("observer")
+        snapshot = db.read()
+        for action in ("save", "delete", "create", "add_budget", "reserve", "buy"):
+            with self.assertRaises(PermissionError):
+                db.apply(snapshot, action, self.salary, 100, today)
+        with self.assertRaises(PermissionError):
+            db.export()
+        with self.assertRaises(PermissionError):
+            db.export(period=(today, today))
+
+    def test_read_and_create(self):
+        self.income()
+        self.second()
+        self.assertFalse(db.read()[1])
+        self.assertFalse(db.events())
+        db.apply(db.read(), "save", self.salary, 120, today)
+        self.assertEqual(balance(db.read()[1]), 120)
+        accounts.session.set(self.token)
+        self.assertEqual(balance(db.read()[1]), 30000)
+
+    def test_foreign_changes(self):
+        self.income()
+        number = db.read()[1][0].id
+        self.second()
+        for action in ("delete", "save"):
+            with self.assertRaises(ValueError):
+                db.apply(db.read(), action, self.salary, 10, today, number=number)
+        accounts.session.set(self.token)
+        self.assertEqual(balance(db.read()[1]), 30000)
+
+    def test_foreign_export(self):
+        self.income()
+        number = db.read()[1][0].id
+        self.second()
+        with self.assertRaises(PermissionError):
+            db.export(numbers=[number])
+        self.assertNotIn("Аванс", db.export().decode())
+        self.assertNotIn("30000", db.export(period=(today, today)).decode())
+
+    def test_independent_limits_and_goals(self):
+        for amount in (100, 200):
+            if amount == 200:
+                self.second()
+            db.apply(db.read(), "add_budget", self.food, amount, today)
+            db.apply(db.read(), "create", amount=amount, note="Покупка")
+        accounts.session.set(self.token)
+        self.assertEqual(db.read()[2][0].limit, 100)
+        self.assertEqual(db.read()[3].target, 100)
+
+    def test_inbox(self):
+        self.income()
+        db.apply(db.read(), "add_budget", self.food, 100, today)
+        db.apply(db.read(), "create", amount=100, note="Покупка")
+        db.apply(db.read(), "reserve", amount=100)
+        msgs = accounts.inbox()
+        self.assertEqual(
+            {r[1] for r in msgs}, {"Профиль", "Бюджет", "Цель", "Накопления"}
+        )
+        accounts.mark_read(msgs[0][0])
+        self.assertEqual(sum(r[4] is None for r in accounts.inbox()), 3)
+        accounts.mark_read()
+        db.init()
+        self.assertTrue(all(r[4] for r in accounts.inbox()))
+
+    def test_foreign_notification(self):
+        msg = accounts.inbox()[0][0]
+        self.second()
+        with self.assertRaises(ValueError):
+            accounts.mark_read(msg)
+        accounts.mark_read()
+        accounts.session.set(self.token)
+        self.assertIsNone(accounts.inbox()[0][4])
+
+    def test_admin_metadata(self):
+        uid = self.second()
+        self.income()
+        accounts.session.set(self.token)
+        self.assertEqual(db.read()[1], [])
+        self.assertTrue(any("INSERT" in row[3] for row in accounts.activity(uid)))
+        self.assertNotIn("Аванс", str(accounts.activity(uid)))
+
+
+class StorageTests(DatabaseCase):
     def test_seed(self):
         with db.connect() as conn:
             before = conn.execute("SELECT last_value FROM categories_id_seq").fetchone()
