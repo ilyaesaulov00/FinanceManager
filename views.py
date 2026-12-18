@@ -1,9 +1,11 @@
 import csv
 from datetime import date
+
 import streamlit as st
-import reports
-import db
+
 import accounts
+import db
+import reports
 
 
 def rub(amount):
@@ -36,13 +38,17 @@ def filters(cats, items):
     dates = c.date_input(
         "Период",
         value=[],
+        format="DD.MM.YYYY",
         min_value=date(1900, 1, 1),
         max_value=date.today(),
         key="flt_dates",
     )
     a, b, c = st.columns([2, 1, 1.3])
     categories = a.multiselect(
-        "Категории", [v.name for v in cats.values()], key="flt_categories"
+        "Категории",
+        [v.name for v in cats.values()],
+        placeholder="Все категории",
+        key="flt_categories",
     )
     low = b.text_input("От, ₽", key="flt_low")
     high = c.text_input("До, ₽", key="flt_high")
@@ -93,6 +99,7 @@ def analytics(items):
     dates = st.date_input(
         "Период отчёта",
         (min(t.day for t in items), date.today()),
+        format="DD.MM.YYYY",
         min_value=date(1900, 1, 1),
         max_value=date.today(),
     )
@@ -112,7 +119,7 @@ def analytics(items):
         "Разница равна доходам за вычетом расходов за период. Средний расход рассчитан на одну покупку."
     )
     left, right = st.columns(2)
-    with left:
+    with left, st.container(key="chartA"):
         st.subheader("Расходы по категориям")
         if categories:
             st.bar_chart(
@@ -122,7 +129,7 @@ def analytics(items):
                 },
                 x="Категория",
                 y="Расходы",
-                color="#137E73",
+                color="#636371",
                 height=255,
             )
             st.dataframe(
@@ -132,7 +139,7 @@ def analytics(items):
             )
         else:
             st.info("В периоде есть только поступления.")
-    with right:
+    with right, st.container(key="chartB"):
         st.subheader("Движение по месяцам")
         st.bar_chart(
             {
@@ -143,7 +150,7 @@ def analytics(items):
             x="Месяц",
             y=["Доходы", "Расходы"],
             stack=False,
-            color=["#137E73", "#D96747"],
+            color=["#87ad9d", "#bc8c7c"],
             height=255,
         )
         st.caption("Показаны месяцы, в которых были операции.")

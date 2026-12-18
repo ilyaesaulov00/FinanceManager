@@ -30,7 +30,7 @@ LOGO = """<div class="brand"><svg width="35" height="35" viewBox="0 0 36 36"><re
 
 def icon(name, color="currentColor"):
     path = ICONS.get(name, ICONS["Бюджеты"])
-    return f'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{path}"/></svg>'
+    return f'<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{path}"/></svg>'
 
 
 def html(value):

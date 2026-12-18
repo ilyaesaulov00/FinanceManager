@@ -1,19 +1,18 @@
-import accounts as auth
-import account_views as ui
 import os
-import design
 from datetime import date
 
 import psycopg
 import streamlit as st
 
+import account_views as ui
+import accounts as auth
 import budgets
+import dashboard
 import db
+import design
 import operations
 from goals import forecast
-
-
-from views import audit, rub, filters, analytics
+from views import analytics, audit, filters, rub
 
 
 def history(items):
@@ -52,6 +51,7 @@ def edit_form(cats, submit, selected=None):
         day = left.date_input(
             "Дата",
             selected.day if selected else date.today(),
+            format="DD.MM.YYYY",
             max_value=date.today(),
             min_value=date(1900, 1, 1),
         )
@@ -76,8 +76,20 @@ def edit_form(cats, submit, selected=None):
             submit("delete", number=number)
 
 
+@st.dialog("Новая операция")
+def add_dialog(cats, submit):
+    auth.session.set(st.session_state.get("token", ""))
+    try:
+        edit_form(cats, submit)
+    except (ValueError, PermissionError) as error:
+        st.warning(str(error))
+    except psycopg.Error:
+        st.error("Не удалось сохранить операцию. Обновите страницу.")
+
+
 def journal(cats, items, submit):
-    filtered = filters(cats, items)
+    with st.container(key="panel"):
+        filtered = filters(cats, items)
     history(filtered)
     if not submit:
         return
@@ -90,9 +102,10 @@ def journal(cats, items, submit):
         [None, *labels],
         format_func=lambda i: labels.get(i, "Новая операция"),
     )
-    edit_form(
-        cats, submit, operations.find(filtered, number) if number is not None else None
-    )
+    if number is not None:
+        edit_form(cats, submit, operations.find(filtered, number))
+    elif st.button("＋ Добавить операцию", type="primary"):
+        add_dialog(cats, submit)
 
 
 def budget_page(cats, items, limits, submit):
@@ -145,7 +158,6 @@ def budget_page(cats, items, limits, submit):
 def goal_page(cats, items, goal, submit):
     today = date.today()
     expenses = [i for i, c in cats.items() if not c.is_income()]
-    reserved = goal.reserved if goal else 0
 
     def label(i):
         return cats[i].name
@@ -153,18 +165,17 @@ def goal_page(cats, items, goal, submit):
     if not goal and not submit:
         st.info("Активной цели нет")
         return
+    with st.container(key="goalcard"):
+        design.html(dashboard.goal_card(goal))
     if not goal:
         with st.form("newgoal"):
             name = st.text_input("На что копим?", max_chars=100)
             amount = st.text_input("Стоимость, ₽")
-            if st.form_submit_button("Создать цель"):
+            if st.form_submit_button("Создать цель", type="primary"):
                 submit("create", amount=amount, note=name)
     else:
-        st.subheader(goal.name)
-        st.progress(float(goal.reserved / goal.target))
-        st.write(
-            f"Отложено {rub(reserved)} из {rub(goal.target)}. Осталось {rub(goal.remaining())}"
-        )
+        st.subheader("Прогноз накоплений")
+        st.caption("Осталось накопить " + rub(goal.remaining()))
         months, reason = forecast(goal, items, today)
         st.info((f"Прогноз: {months} мес. · " if months else "") + reason)
         st.caption(
@@ -174,7 +185,7 @@ def goal_page(cats, items, goal, submit):
             return
         with st.form("reserve", clear_on_submit=True):
             amount = st.text_input("Сумма, ₽")
-            if st.form_submit_button("Отложить"):
+            if st.form_submit_button("Отложить", type="primary"):
                 submit("reserve", amount=amount)
             if st.form_submit_button("Снять из резерва"):
                 submit("release", amount=amount)
@@ -223,9 +234,11 @@ def main():
     if logout:
         auth.logout()
         ui.leave("Сеанс завершён")
-    st.title(page)
+    if page != "Обзор":
+        st.title(page)
     if page == "Администрирование":
-        return ui.panel(user)
+        with st.container(key="panel"):
+            return ui.panel(user)
     if page == "Профиль":
         return ui.profile(user)
     if page == "Уведомления":
@@ -241,11 +254,6 @@ def main():
     if not cats:
         st.warning("Нет категорий. Перезапустите приложение через run.py.")
         return
-    reserved = goal.reserved if goal else 0
-    a, b, c = st.columns(3)
-    a.metric("Общий баланс", rub(operations.balance(items)))
-    b.metric("В резерве", rub(reserved))
-    c.metric("Доступно", rub(operations.available(items, reserved)))
     if "notice" in st.session_state:
         st.success(st.session_state.pop("notice"))
 
@@ -262,16 +270,35 @@ def main():
     if readonly:
         submit = None
     if page == "Обзор":
-        if submit:
-            edit_form(cats, submit)
-        st.subheader("Последние операции")
-        history(items[:10])
+        cols = st.columns(
+            [2, 1.16, 1.35] if submit else [3, 1.25], vertical_alignment="center"
+        )
+        cols[0].title(page)
+        period = cols[1].selectbox(
+            "Период",
+            [1, 3, 6, 12],
+            format_func={
+                1: "Текущий месяц",
+                3: "За 3 месяца",
+                6: "За 6 месяцев",
+                12: "За 12 месяцев",
+            }.get,
+            index=1,
+            label_visibility="collapsed",
+        )
+        if submit and cols[2].button(
+            "＋ Добавить операцию", type="primary", use_container_width=True
+        ):
+            add_dialog(cats, submit)
+        dashboard.overview(items, goal, period)
     elif page == "Операции":
         journal(cats, items, submit)
     elif page == "Бюджеты":
-        budget_page(cats, items, limits, submit)
+        with st.container(key="panel"):
+            budget_page(cats, items, limits, submit)
     elif page == "Журнал":
-        audit(db.events())
+        with st.container(key="panel"):
+            audit(db.events())
     elif page == "Аналитика":
         analytics(items)
     else:
