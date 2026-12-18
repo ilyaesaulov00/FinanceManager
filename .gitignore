@@ -27,3 +27,4 @@ pgpass.conf
 .DS_Store
 Thumbs.db
 *.bundle
+!accounts.sql

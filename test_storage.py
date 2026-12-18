@@ -11,6 +11,7 @@ import psycopg
 from psycopg import sql
 
 import budgets
+import accounts
 import db
 from operations import balance, find, search
 
@@ -40,7 +41,10 @@ class StorageTests(unittest.TestCase):
 
         self.addCleanup(cleanup)
         self.enterContext(patch.object(db, "connect", isolated))
-        db.init()
+        self.password = uuid4().hex
+        db.init(("owner", self.password, "Владелец"))
+        self.token = accounts.login("owner", self.password)
+        self.addCleanup(accounts.session.reset, accounts.session.set(self.token))
         cats = db.read()[0]
         self.food = next(i for i, c in cats.items() if c.name == "Продукты")
         self.salary = next(i for i, c in cats.items() if c.name == "Зарплата")

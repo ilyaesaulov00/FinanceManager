@@ -7,7 +7,8 @@ from pathlib import Path
 import psycopg
 
 import goals
-from models import Budget, Category, Goal, Transaction
+import accounts
+from models import money, Budget, Category, Goal, Transaction
 from operations import change, duplicate
 
 
@@ -21,12 +22,23 @@ def connect(database=None):
     )
 
 
-def init():
+class NeedAdmin(Exception):
+    pass
+
+
+def init(initial=None):
     with connect() as db:
+        db.execute("SELECT pg_advisory_xact_lock(284109)")
+        db.execute(Path(__file__).with_name("accounts.sql").read_text(encoding="utf-8"))
+        if not db.execute("SELECT 1 FROM users LIMIT 1").fetchone():
+            if not initial:
+                raise NeedAdmin
+            accounts._create(db, *initial, "admin")
         db.execute(Path(__file__).with_name("schema.sql").read_text(encoding="utf-8"))
+        db.execute("DELETE FROM sessions WHERE expires_at<=now()")
 
 
-def load(db):
+def _load(db):
     cats = {
         i: Category(n, k)
         for i, n, k in db.execute("SELECT id,name,type FROM categories ORDER BY id")
@@ -34,23 +46,26 @@ def load(db):
     items = [
         Transaction(i, cats[c], a, d, n)
         for i, c, a, d, n in db.execute(
-            "SELECT id,category_id,amount,transaction_date,description FROM transactions ORDER BY transaction_date DESC,id DESC"
+            "SELECT id,category_id,amount,transaction_date,description FROM transactions WHERE owner_id=current_setting('finance.uid')::integer ORDER BY transaction_date DESC,id DESC"
         )
     ]
     limits = [
         Budget(cats[c], d, a)
         for c, d, a in db.execute(
-            "SELECT category_id,period,limit_amount FROM budgets ORDER BY period DESC,id"
+            "SELECT category_id,period,limit_amount FROM budgets WHERE owner_id=current_setting('finance.uid')::integer ORDER BY period DESC,id"
         )
     ]
-    row = db.execute("SELECT name,target_amount,reserved_amount FROM goals").fetchone()
+    row = db.execute(
+        "SELECT name,target_amount,reserved_amount FROM goals WHERE owner_id=current_setting('finance.uid')::integer"
+    ).fetchone()
     return cats, items, limits, Goal(*row) if row else None
 
 
 def read():
     with connect() as db:
-        db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-        return load(db)
+        db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+        accounts.require(db)
+        return _load(db)
 
 
 def new_id(db):
@@ -64,7 +79,7 @@ def save_item(db, item, cat_id, editing=False):
     if editing:
         db.execute(
             """UPDATE transactions SET category_id=%s,amount=%s,
-            transaction_date=%s,description=%s WHERE id=%s""",
+            transaction_date=%s,description=%s WHERE owner_id=current_setting('finance.uid')::integer AND id=%s""",
             params,
         )
     else:
@@ -92,12 +107,13 @@ def write_limit(db, action, cat_id, category, day, amount, limits):
     budgets.find(limits, category, period)
     if action == "delete_budget":
         db.execute(
-            "DELETE FROM budgets WHERE category_id=%s AND period=%s", (cat_id, period)
+            "DELETE FROM budgets WHERE owner_id=current_setting('finance.uid')::integer AND category_id=%s AND period=%s",
+            (cat_id, period),
         )
     else:
         limit = Budget(category, period, amount)
         db.execute(
-            "UPDATE budgets SET limit_amount=%s WHERE category_id=%s AND period=%s",
+            "UPDATE budgets SET limit_amount=%s WHERE owner_id=current_setting('finance.uid')::integer AND category_id=%s AND period=%s",
             (limit.limit, cat_id, period),
         )
 
@@ -118,11 +134,13 @@ def write_goal(db, action, goal, items, amount, note, category, day, cat_id):
     else:
         raise ValueError("Неизвестная команда")
     if goal is None:
-        db.execute("DELETE FROM goals WHERE id=1")
+        db.execute(
+            "DELETE FROM goals WHERE owner_id=current_setting('finance.uid')::integer"
+        )
     else:
         db.execute(
             """INSERT INTO goals(id,name,target_amount,reserved_amount)
-            VALUES (1,%s,%s,%s) ON CONFLICT(id) DO UPDATE SET
+            VALUES (1,%s,%s,%s) ON CONFLICT(owner_id) DO UPDATE SET
             reserved_amount=excluded.reserved_amount""",
             (goal.name, goal.target, goal.reserved),
         )
@@ -140,7 +158,8 @@ def _apply(
 ):
     with connect() as db:
         db.execute("SELECT pg_advisory_xact_lock(284109)")
-        current = load(db)
+        user = accounts.require(db, "write")
+        current = _load(db)
         if current != snapshot:
             raise ValueError("Данные изменились в другой вкладке. Обновите страницу")
         cats, items, limits, goal = current
@@ -165,11 +184,29 @@ def _apply(
             save_item(db, item, cat_id, number is not None)
         elif action == "delete":
             change(items, number, None, reserved)
-            db.execute("DELETE FROM transactions WHERE id=%s", (number,))
+            db.execute(
+                "DELETE FROM transactions WHERE owner_id=current_setting('finance.uid')::integer AND id=%s",
+                (number,),
+            )
         elif action in limit_actions:
             write_limit(db, action, cat_id, category, day, amount, limits)
         else:
             write_goal(db, action, goal, items, amount, note, category, day, cat_id)
+        if action in ("add_budget", "budget"):
+            accounts.notify(
+                db,
+                user.id,
+                "Бюджет",
+                f"Лимит «{category.name}» на {day:%m.%Y} сохранён",
+            )
+        if action == "create":
+            accounts.notify(db, user.id, "Цель", "Создана новая цель накопления")
+        if action == "reserve" and goal.remaining() == money(amount):
+            accounts.notify(
+                db, user.id, "Накопления", "Цель достигнута. Можно подтвердить покупку"
+            )
+        if action == "buy":
+            accounts.notify(db, user.id, "Покупка", "Покупка записана. Цель закрыта")
 
 
 def apply(
@@ -196,9 +233,10 @@ def apply(
             entity = "goals"
             key = 1
         with connect() as conn:
+            accounts.require(conn, "write")
             if entity == "budgets" and isinstance(day, date):
                 row = conn.execute(
-                    "SELECT id FROM budgets WHERE category_id=%s AND period=%s",
+                    "SELECT id FROM budgets WHERE owner_id=current_setting('finance.uid')::integer AND category_id=%s AND period=%s",
                     (cat_id, day.replace(day=1)),
                 ).fetchone()
                 key = row[0] if row else None
@@ -215,5 +253,23 @@ def apply(
 
 def events():
     with connect() as conn:
+        accounts.require(conn)
         return conn.execute("""SELECT created_at,action,entity,object_id,result,
-          before_data::text,after_data::text FROM audit_log ORDER BY id DESC""").fetchall()
+          before_data::text,after_data::text FROM audit_log WHERE owner_id=current_setting('finance.uid')::integer ORDER BY id DESC""").fetchall()
+
+
+def export(numbers=None, period=None):
+    """Формируем файл только из заново прочитанных строк владельца."""
+    import reports
+
+    with connect() as conn:
+        accounts.require(conn, "export")
+        items = _load(conn)[1]
+        if period is not None:
+            return reports.report_csv(*reports.summary(items, *period), *period)
+        if numbers is not None:
+            index = {item.id: item for item in items}
+            if any(n not in index for n in numbers):
+                raise PermissionError("Выбранные записи недоступны")
+            items = [index[n] for n in numbers]
+        return reports.transactions_csv(items)

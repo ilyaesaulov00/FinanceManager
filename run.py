@@ -39,11 +39,24 @@ if __name__ == "__main__":
             "Пароль PostgreSQL для " + os.getenv("PGUSER", "postgres") + ": "
         )
     try:
-        setup()
+        try:
+            setup()
+        except db.NeedAdmin:
+            print(
+                "Первый запуск. Создайте администратора приложения. Ему перейдут прежние данные этой базы."
+            )
+            login = input("Новый логин: ")
+            password = getpass("Новый пароль приложения (8–128 символов): ")
+            if password != getpass("Повторите пароль: "):
+                sys.exit("Пароли не совпали. Запустите ещё раз.")
+            db.init((login, password, login))
+            del password
         if demo_mode:
             from seed import seed
 
             seed()
+    except ValueError as error:
+        sys.exit(str(error))
     except psycopg.Error as error:
         print(
             "Проверьте службу PostgreSQL, порт, пользователя, пароль и право создания базы."

@@ -20,6 +20,7 @@ PURCHASES = [
 def seed():
     with db.connect() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(284109)")
+        conn.execute("SELECT set_config('finance.uid', min(id)::text,true) FROM users")
         if conn.info.dbname != "finance_demo":
             raise ValueError("Разрешена только база finance_demo")
         if conn.execute(

@@ -44,10 +44,37 @@ CREATE TABLE IF NOT EXISTS audit_log (
  after_data jsonb
 );
 
+-- Переход с однопользовательской версии. Устаревшие триггеры
+-- отключаются в пределах транзакции, чтобы не создавать ложную историю.
+DO $$
+DECLARE
+ tab text;
+BEGIN
+ IF NOT EXISTS (SELECT FROM information_schema.columns WHERE table_schema=current_schema()
+ AND table_name='transactions' AND column_name='owner_id') THEN
+    DROP TRIGGER IF EXISTS audit_transactions ON transactions;
+    DROP TRIGGER IF EXISTS audit_budgets ON budgets;
+    DROP TRIGGER IF EXISTS audit_goals ON goals;
+    FOREACH tab IN ARRAY ARRAY['transactions','budgets','goals','audit_log'] LOOP
+        EXECUTE format('ALTER TABLE %I ADD COLUMN owner_id integer REFERENCES users(id)',tab);
+        EXECUTE format('UPDATE %I SET owner_id=(SELECT min(id) FROM users)',tab);
+        EXECUTE format('ALTER TABLE %I ALTER COLUMN owner_id SET NOT NULL',tab);
+        EXECUTE format('ALTER TABLE %I ALTER COLUMN owner_id SET DEFAULT current_setting(''finance.uid'')::integer',tab);
+    END LOOP;
+    ALTER TABLE budgets DROP CONSTRAINT budgets_category_id_period_key;
+    ALTER TABLE budgets ADD UNIQUE(owner_id,category_id,period);
+    ALTER TABLE goals DROP CONSTRAINT goals_pkey;
+    ALTER TABLE goals ADD PRIMARY KEY(owner_id);
+ END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS tx_owner ON transactions(owner_id,transaction_date);
+CREATE INDEX IF NOT EXISTS audit_owner ON audit_log(owner_id,id);
+CREATE INDEX IF NOT EXISTS inbox_owner ON notifications(user_id,id);
+
 CREATE OR REPLACE FUNCTION finance_audit() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
- INSERT INTO audit_log(action,entity,object_id,result,before_data,after_data)
- VALUES (TG_OP,TG_TABLE_NAME,COALESCE(NEW.id,OLD.id),'Успех',to_jsonb(OLD),to_jsonb(NEW));
+ INSERT INTO audit_log(owner_id,action,entity,object_id,result,before_data,after_data)
+ VALUES (COALESCE(NEW.owner_id,OLD.owner_id),TG_OP,TG_TABLE_NAME,COALESCE(NEW.id,OLD.id),'Успех',to_jsonb(OLD),to_jsonb(NEW));
  RETURN NULL;
 END;
 $$;
