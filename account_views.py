@@ -2,6 +2,7 @@
 
 import streamlit as st
 import accounts as auth
+import design
 
 
 def leave(message):
@@ -22,8 +23,8 @@ def credentials():
 
 
 def welcome():
-    with st.columns([1, 2, 1])[1]:
-        st.title("Мои финансы")
+    with st.container(key="entry"):
+        design.html(design.LOGO)
         st.caption("Личный бюджет, накопления и отчёты")
         mode = st.radio(
             "Доступ",
@@ -59,7 +60,7 @@ def profile(user):
     with a, st.form("profile"):
         st.subheader("Личные данные")
         name = st.text_input("Имя в профиле", user.name, max_chars=80)
-        if st.form_submit_button("Сохранить имя"):
+        if st.form_submit_button("Сохранить имя", type="primary"):
             auth.profile(name)
             notify("Имя изменено")
     with b, st.form("password", clear_on_submit=True):
@@ -68,7 +69,7 @@ def profile(user):
         new = st.text_input("Новый пароль", type="password", max_chars=128)
         repeat = st.text_input("Повтор нового пароля", type="password")
         st.caption("После смены пароля войдите заново на всех устройствах.")
-        if st.form_submit_button("Изменить пароль"):
+        if st.form_submit_button("Изменить пароль", type="primary"):
             if new != repeat:
                 raise ValueError("Пароли не совпали")
             auth.change_password(old, new)

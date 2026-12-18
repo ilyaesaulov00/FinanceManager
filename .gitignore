@@ -3,7 +3,7 @@ venv/
 __pycache__/
 *.py[cod]
 *.env*
-.streamlit/
+.streamlit/*
 .idea/
 .vscode/
 *.log
@@ -28,3 +28,4 @@ pgpass.conf
 Thumbs.db
 *.bundle
 !accounts.sql
+!.streamlit/config.toml

@@ -1,0 +1,56 @@
+:root{--ink:#1c1c20;--sub:#71717b;--stroke:#e6e6e9;--surface:#fff;--lift:0 2px 6px #00000004,0 1px 2px #00000003}
+.stApp{background:#f6f6f7;color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+[data-testid="stHeader"]{background:transparent;height:0}
+[data-testid="stToolbar"],[data-testid="stDecoration"],.stDeployButton,#MainMenu{display:none!important}
+[data-testid="stMainBlockContainer"]{max-width:1450px;padding:2.5rem 3.4% 3rem}
+[data-testid="stSidebar"]{background:#ededf0;border-right:1px solid #e1e1e4}
+@media(min-width:1000px){[data-testid="stSidebar"][aria-expanded="true"]{width:256px!important;min-width:256px!important;max-width:256px!important}}
+[data-testid="stSidebarUserContent"]{padding:0 16px 18px}
+[data-testid="stSidebarHeader"]{height:36px;padding:0 10px}
+[data-testid="stSidebarUserContent"]>.stVerticalBlock{min-height:calc(100dvh - 60px)}
+.brand,.person{display:flex;align-items:center;gap:12px}
+.brand{font-size:20px;letter-spacing:-.7px;font-weight:700;margin:3px 4px 19px}
+.st-key-menu{gap:4px}
+.st-key-menu hr{margin:12px 8px;border-color:#dadade}
+[data-testid="stSidebar"] .stButton button{background:transparent;border:0;justify-content:flex-start;padding:11px 12px;border-radius:11px;gap:12px;color:#424247}
+[data-testid="stSidebar"] .stButton button p{font-size:14px;font-weight:500;line-height:21px}
+[data-testid="stSidebar"] .stButton button:hover{background:#e2e2e5;color:#111}
+[data-testid="stSidebar"] .stButton [kind="primary"]{background:white;box-shadow:0 1px 4px #14141e0c;color:#121216}
+[data-testid="stSidebar"] .stButton [kind="primary"] p{font-weight:650}
+[data-testid="stSidebar"] .stButton button::before{content:"";width:19px;height:19px;background-size:contain;background-repeat:no-repeat;flex-shrink:0}
+.st-key-link6 button::after{margin-left:auto;background:#29292f;color:white;border-radius:20px;font-size:12px;padding:1px 7px}
+.st-key-identity{margin-top:auto;border-top:1px solid #dcdce1;padding-top:18px;gap:7px}
+.st-key-identity .stCaptionContainer{padding-left:12px}
+.person{padding:0 9px 5px;font-size:14px}
+.person>span{display:grid;place-items:center;border-radius:50%;width:38px;height:38px;background:#d9d9df;font-size:16px;font-weight:600;flex-shrink:0}
+.person div{overflow:hidden}.person b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.person small{display:block;color:#65656b;font-size:12px}
+.stApp h1,.stApp h2,.stApp h3{font-family:inherit;letter-spacing:-.04em;color:var(--ink);padding:0 0 .45rem;line-height:1.2}
+.stApp h1{font-size:clamp(26px,3vw,36px);font-weight:700}
+.stApp h3{font-size:20px;letter-spacing:-.025em}
+.stApp button[kind]{border-radius:11px;transition:background .15s,box-shadow .15s;min-height:40px}
+.stMain button[kind="secondary"],.stDownloadButton button,.stMain button[kind="secondaryFormSubmit"]{background:white;border:1px solid #dddde2}
+.stMain button[kind="secondary"]:hover,.stDownloadButton button:hover{background:#f3f3f5}
+.stApp button[kind="primary"],.stApp button[kind="primaryFormSubmit"]{background:#212124;border-color:transparent;color:#fff}
+.stMain button[kind="primary"]:hover,.stApp button[kind="primaryFormSubmit"]:hover{background:#3b3b40}
+.stMain button p{font-size:14px;font-weight:550}
+.stApp [data-baseweb="input"],.stApp [data-baseweb="select"]>div{border:1px solid #dedee4;background:white;border-radius:10px;min-height:40px}
+.stApp [data-baseweb="base-input"],.stApp input{background:transparent}
+.stApp [data-baseweb="input"]:focus-within,.stApp [data-baseweb="select"]>div:focus-within{border-color:#777781;box-shadow:0 0 0 3px #00000009}
+.stApp [data-testid="stWidgetLabel"] p{font-size:13px;font-weight:500;color:#515158}
+.stApp [data-testid="stForm"],.stApp [data-testid="stMetric"],.stApp .st-key-panel,.stApp .st-key-chartA,.stApp .st-key-chartB,.stApp .st-key-entry,.stApp [data-testid="stVerticalBlockBorderWrapper"][style*="border: 1px"]{background:white;border:1px solid var(--stroke);border-radius:19px;padding:22px;box-shadow:var(--lift)}
+.stApp [data-testid="stMetric"]{padding:18px 22px}
+.stApp [data-testid="stMetricValue"]{font-size:clamp(20px,2.1vw,30px);letter-spacing:-.035em;font-weight:600}
+.stApp .st-key-entry{max-width:435px;margin:9vh auto 0;padding:32px;gap:16px}
+.st-key-entry .brand{margin:0;justify-content:center;font-size:24px}
+.st-key-entry [data-testid="stForm"],[data-testid="stDialog"] [data-testid="stForm"]{border:0;box-shadow:none;padding:0}
+.st-key-entry [role="radiogroup"]{padding:4px;gap:2px;background:#f0f0f2;border-radius:12px}
+.st-key-entry [role="radiogroup"] label{margin:0;flex:1;justify-content:center;padding:7px 0;border-radius:9px}
+.st-key-entry [role="radiogroup"] label>div:first-child{display:none}
+.st-key-entry [role="radiogroup"] label:has(input:checked){background:white;box-shadow:0 1px 4px #0001}
+.st-key-entry [role="radiogroup"] label:focus-within{outline:2px solid #555}
+.st-key-entry .stCaptionContainer{text-align:center}
+.stApp [data-testid="stAlertContainer"]{border-radius:13px}
+.stApp [data-testid="stDataFrame"]{border-radius:13px;overflow:hidden}
+.st-key-panel [data-testid="stForm"]{border:0;padding:0;box-shadow:none}
+@media(max-width:768px){[data-testid="stMainBlockContainer"]{padding:3.3rem 16px 2rem}.stApp .st-key-entry{padding:22px;margin-top:3vh}.stApp [data-testid="stMetric"]{padding:12px}.stApp h1{overflow-wrap:anywhere}}

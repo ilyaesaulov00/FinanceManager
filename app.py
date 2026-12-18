@@ -1,6 +1,7 @@
 import accounts as auth
 import account_views as ui
 import os
+import design
 from datetime import date
 
 import psycopg
@@ -190,6 +191,7 @@ def goal_page(cats, items, goal, submit):
 
 def main():
     st.set_page_config(page_title="Мои финансы", page_icon="📊", layout="wide")
+    design.style()
     if "flash" in st.session_state:
         st.success(st.session_state.pop("flash"))
     auth.session.set(st.session_state.get("token", ""))
@@ -199,9 +201,6 @@ def main():
     user = auth.me()
     messages = auth.inbox()
     readonly = user.role == "observer"
-    st.sidebar.title("Мои финансы")
-    st.sidebar.text(user.name)
-    st.sidebar.caption(auth.ROLES[user.role])
     pages = [
         "Обзор",
         "Операции",
@@ -214,16 +213,16 @@ def main():
     ]
     if user.role == "admin":
         pages.append("Администрирование")
-    page = st.sidebar.radio("Раздел", pages)
-    st.sidebar.write(f"Непрочитанных: **{sum(row[-1] is None for row in messages)}**")
-    if st.sidebar.button("Выйти", use_container_width=True):
+    page, logout = design.sidebar(
+        user,
+        auth.ROLES[user.role],
+        pages,
+        sum(row[-1] is None for row in messages),
+        os.getenv("PGDATABASE") == "finance_demo",
+    )
+    if logout:
         auth.logout()
         ui.leave("Сеанс завершён")
-    st.sidebar.caption(
-        "Демо · учебные данные"
-        if os.getenv("PGDATABASE") == "finance_demo"
-        else "Личный бюджет · RUB"
-    )
     st.title(page)
     if page == "Администрирование":
         return ui.panel(user)
