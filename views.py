@@ -2,6 +2,8 @@ import csv
 from datetime import date
 import streamlit as st
 import reports
+import db
+import accounts
 
 
 def rub(amount):
@@ -10,7 +12,12 @@ def rub(amount):
 
 def download(label, filename, build, *args):
     try:
-        data = build(*args)
+        if accounts.me().role == "observer":
+            return
+        if build is reports.transactions_csv:
+            data = db.export(numbers=[t.id for t in args[0]])
+        else:
+            data = db.export(period=args[-2:])
         st.download_button(label, data, filename, "text/csv", use_container_width=True)
     except (OSError, ValueError, csv.Error, RuntimeError, MemoryError):
         st.error("CSV не сформирован. Сократите период и повторите выгрузку.")
@@ -197,7 +204,7 @@ def audit(events):
                 "После": after or "—",
             }
         )
-    st.caption(f"Событий: {len(rows)} · Локальный режим без авторизации")
+    st.caption(f"Событий: {len(rows)} · Личный журнал")
     if not rows:
         st.info("По выбранным условиям записей нет.")
         return

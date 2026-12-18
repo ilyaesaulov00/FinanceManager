@@ -1,3 +1,5 @@
+import accounts as auth
+import account_views as ui
 import os
 from datetime import date
 
@@ -76,6 +78,8 @@ def edit_form(cats, submit, selected=None):
 def journal(cats, items, submit):
     filtered = filters(cats, items)
     history(filtered)
+    if not submit:
+        return
     labels = {
         t.id: f"№{t.id} · {t.day} · {t.category.name} · {rub(t.signed())}"
         for t in filtered
@@ -98,29 +102,30 @@ def budget_page(cats, items, limits, submit):
     if not choices:
         st.info("Нет категорий расходов")
         return
-    cat = st.selectbox(
-        "Категория для настройки лимита", list(choices), format_func=choices.get
-    )
-    existing = next(
-        (x for x in limits if x.period == period and x.category == cats[cat]), None
-    )
-    key = f"{cat}_{period}_{existing.limit if existing else 'new'}"
-    with st.form("limit" + key):
-        amount = st.text_input(
-            "Лимит на месяц, ₽", str(existing.limit) if existing else ""
+    if submit:
+        cat = st.selectbox(
+            "Категория для настройки лимита", list(choices), format_func=choices.get
         )
-        if st.form_submit_button(
-            "Изменить лимит" if existing else "Создать лимит", type="primary"
-        ):
-            submit(
-                "budget" if existing else "add_budget",
-                cat_id=cat,
-                day=period,
-                amount=amount,
+        existing = next(
+            (x for x in limits if x.period == period and x.category == cats[cat]), None
+        )
+        key = f"{cat}_{period}_{existing.limit if existing else 'new'}"
+        with st.form("limit" + key):
+            amount = st.text_input(
+                "Лимит на месяц, ₽", str(existing.limit) if existing else ""
             )
-    if existing and st.checkbox("Подтверждаю удаление лимита", key="del" + key):
-        if st.button("Удалить лимит"):
-            submit("delete_budget", cat_id=cat, day=period)
+            if st.form_submit_button(
+                "Изменить лимит" if existing else "Создать лимит", type="primary"
+            ):
+                submit(
+                    "budget" if existing else "add_budget",
+                    cat_id=cat,
+                    day=period,
+                    amount=amount,
+                )
+        if existing and st.checkbox("Подтверждаю удаление лимита", key="del" + key):
+            if st.button("Удалить лимит"):
+                submit("delete_budget", cat_id=cat, day=period)
     visible = budgets.search(limits, query, period)
     if not visible:
         st.info("Лимитов за этот месяц по выбранным условиям нет.")
@@ -144,6 +149,9 @@ def goal_page(cats, items, goal, submit):
     def label(i):
         return cats[i].name
 
+    if not goal and not submit:
+        st.info("Активной цели нет")
+        return
     if not goal:
         with st.form("newgoal"):
             name = st.text_input("На что копим?", max_chars=100)
@@ -161,6 +169,8 @@ def goal_page(cats, items, goal, submit):
         st.caption(
             "Расчёт по последним полным месяцам после месяца первой записи, максимум за три. Весь свободный остаток направляется на цель."
         )
+        if not submit:
+            return
         with st.form("reserve", clear_on_submit=True):
             amount = st.text_input("Сумма, ₽")
             if st.form_submit_button("Отложить"):
@@ -180,16 +190,51 @@ def goal_page(cats, items, goal, submit):
 
 def main():
     st.set_page_config(page_title="Мои финансы", page_icon="📊", layout="wide")
+    if "flash" in st.session_state:
+        st.success(st.session_state.pop("flash"))
+    auth.session.set(st.session_state.get("token", ""))
+    if not auth.session.get():
+        ui.welcome()
+        return
+    user = auth.me()
+    messages = auth.inbox()
+    readonly = user.role == "observer"
     st.sidebar.title("Мои финансы")
-    page = st.sidebar.radio(
-        "Раздел", ["Обзор", "Операции", "Бюджеты", "Цель", "Аналитика", "Журнал"]
-    )
+    st.sidebar.text(user.name)
+    st.sidebar.caption(auth.ROLES[user.role])
+    pages = [
+        "Обзор",
+        "Операции",
+        "Бюджеты",
+        "Цель",
+        "Аналитика",
+        "Журнал",
+        "Уведомления",
+        "Профиль",
+    ]
+    if user.role == "admin":
+        pages.append("Администрирование")
+    page = st.sidebar.radio("Раздел", pages)
+    st.sidebar.write(f"Непрочитанных: **{sum(row[-1] is None for row in messages)}**")
+    if st.sidebar.button("Выйти", use_container_width=True):
+        auth.logout()
+        ui.leave("Сеанс завершён")
     st.sidebar.caption(
         "Демо · учебные данные"
         if os.getenv("PGDATABASE") == "finance_demo"
         else "Личный бюджет · RUB"
     )
     st.title(page)
+    if page == "Администрирование":
+        return ui.panel(user)
+    if page == "Профиль":
+        return ui.profile(user)
+    if page == "Уведомления":
+        return ui.inbox(messages)
+    if readonly:
+        st.info(
+            "Режим наблюдателя. Доступен просмотр собственных данных без изменений и выгрузки."
+        )
     snapshot = db.read()
     previous = st.session_state.get("snapshot", snapshot)
     st.session_state["snapshot"] = snapshot
@@ -215,8 +260,11 @@ def main():
         st.session_state["notice"] = "Изменения сохранены"
         st.rerun()
 
+    if readonly:
+        submit = None
     if page == "Обзор":
-        edit_form(cats, submit)
+        if submit:
+            edit_form(cats, submit)
         st.subheader("Последние операции")
         history(items[:10])
     elif page == "Операции":
@@ -234,6 +282,8 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+    except PermissionError as exc:
+        ui.leave(str(exc))
     except ValueError as exc:
         st.warning(str(exc))
     except psycopg.IntegrityError:
