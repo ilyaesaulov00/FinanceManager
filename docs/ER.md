@@ -1,43 +1,85 @@
-# Данные приложения
+# Структура PostgreSQL
+
+## Владельцы и доступ
 
 ```mermaid
 erDiagram
-    categories ||--o{ transactions : "категория операции"
-    categories ||--o{ budgets : "лимит расходов"
-    categories {
+    users ||--o{ sessions : "открывает"
+    users ||--o{ notifications : "получает"
+    users ||--o{ activity : "actor"
+    users ||--o{ activity : "subject"
+    users {
         int id PK
-        varchar name UK
-        text type
+        varchar login UK
+        varchar display_name
+        text password_hash
+        text role
+        boolean blocked
+        timestamptz created_at
+        timestamptz last_login
     }
+    sessions {
+        text digest PK
+        int user_id FK
+        timestamptz expires_at
+    }
+    notifications {
+        bigint id PK
+        int user_id FK
+        text kind
+        text message
+        timestamptz created_at
+        timestamptz read_at
+    }
+    activity {
+        bigint id PK
+        int actor FK
+        int subject FK
+        text event
+        timestamptz created_at
+    }
+```
+
+## Финансы
+
+```mermaid
+erDiagram
+    users ||--o{ transactions : "проводит"
+    users ||--o{ budgets : "задаёт"
+    users ||--o| goals : "резервирует"
+    users ||--o{ audit_log : "история"
+    categories ||--o{ transactions : "категория"
+    categories ||--o{ budgets : "лимит"
     transactions {
         int id PK
+        int owner_id FK
         int category_id FK
         numeric amount
         date transaction_date
         varchar description
     }
+    categories {
+        int id PK
+        varchar name UK
+        text type
+    }
     budgets {
         int id PK
+        int owner_id FK
         int category_id FK
         date period
         numeric limit_amount
     }
     goals {
-        int id PK
+        int owner_id PK,FK
+        int id
         varchar name
         numeric target_amount
         numeric reserved_amount
     }
-```
-
-Уникальная пара бюджета — категория и первое число месяца. Записи о расходах сохраняются при удалении лимита. Внешние ключи запрещают удалять связанную категорию. Для цели разрешён только id 1. Резерв уменьшает доступные деньги, общий баланс меняется при покупке. Отдельная связь цели с операцией не хранится, при покупке название записывается в комментарий. Точные ограничения приведены в [schema.sql](../schema.sql).
-
-## Журнал изменений
-
-```mermaid
-erDiagram
     audit_log {
         bigint id PK
+        int owner_id FK
         timestamptz created_at
         text action
         text entity
@@ -48,4 +90,4 @@ erDiagram
     }
 ```
 
-Триггеры на transactions, budgets и goals сохраняют снимки строк в audit_log. Пара entity и object_id указывает на таблицу и номер записи. Внешний ключ здесь помешал бы сохранить историю после удаления объекта. Для отказа при создании номер может отсутствовать. При покупке фиксируются расход и закрытие цели. В локальной версии нет учётных записей. Уже существовавшие до обновления операции не получают вымышленных событий.
+Справочник категорий общий. Ограничение UNIQUE(owner_id, category_id, period) позволяет разным пользователям иметь лимиты в одной категории. Для цели ключом стал owner_id, прежнее поле id=1 сохранено для совместимости. Поле object_id в журнале не связано внешним ключом с удаляемыми записями. Старые события переносятся первому владельцу. Таблицы доступа создаёт [accounts.sql](../accounts.sql), финансовые таблицы и триггеры — [schema.sql](../schema.sql). Оба файла запускает run.py в одной транзакции вместе с созданием первого администратора.
