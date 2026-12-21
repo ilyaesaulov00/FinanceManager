@@ -1,3 +1,4 @@
+import activity_view
 import csv
 from html import escape
 from datetime import date
@@ -175,7 +176,7 @@ def analytics(items):
         )
 
 
-def audit(events):
+def audit(events, cats):
     entities = {
         "transactions": "Операция",
         "goals": "Цель",
@@ -202,7 +203,7 @@ def audit(events):
         "bulk_category": "Массовая смена категории",
     }
     if not events:
-        st.info("Журнал пока пуст. Здесь появятся изменения данных.")
+        st.info("История пока пуста. Здесь появятся изменения данных.")
         return
     a, b, c = st.columns(3)
     obj = a.selectbox("Объект", ["Все", *entities.values()])
@@ -218,35 +219,10 @@ def audit(events):
             or result not in ("Все", status)
         ):
             continue
-        rows.append(
-            {
-                "Время": stamp.astimezone().strftime("%d.%m.%Y %H:%M:%S %z"),
-                "Действие": what,
-                "Объект": label,
-                "ID": str(key) if key else "—",
-                "Результат": status,
-                "До": before or "—",
-                "После": after or "—",
-            }
-        )
-    st.caption(f"Событий: {len(rows)} · Личный журнал")
+        title = activity_view.describe(label, what, status, before, after, cats)
+        rows.append(activity_view.entry(stamp, title, status))
     if not rows:
         st.info("По выбранным условиям записей нет.")
         return
-    st.dataframe(
-        [{k: v for k, v in r.items() if k not in ("До", "После")} for r in rows],
-        hide_index=True,
-        use_container_width=True,
-        height=310,
-    )
-    selected = st.selectbox(
-        "Подробности события",
-        range(len(rows)),
-        format_func=lambda i: f"{i + 1}. " + " · ".join(list(rows[i].values())[:5]),
-    )
-    for col, name in zip(st.columns(2), ("До", "После")):
-        col.markdown("**" + name + "**")
-        if rows[selected][name] == "—":
-            col.caption("Нет значения")
-        else:
-            col.json(rows[selected][name])
+    st.caption(f"Событий · {len(rows)}")
+    st.html('<div class="eventfeed">' + "".join(rows) + "</div>")

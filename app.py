@@ -222,7 +222,7 @@ def main():
         "Бюджеты",
         "Цель",
         "Аналитика",
-        "Журнал",
+        "История действий",
         "Уведомления",
         "Профиль",
     ]
@@ -304,9 +304,9 @@ def main():
     elif page == "Бюджеты":
         with st.container(key="panel"):
             budget_page(cats, items, limits, submit)
-    elif page == "Журнал":
+    elif page == "История действий":
         with st.container(key="panel"):
-            audit(db.events())
+            audit(db.events(), cats)
     elif page == "Аналитика":
         analytics(items)
     else:

@@ -224,7 +224,7 @@ def apply(
     """Отказ фиксируется только после отката основной транзакции."""
     try:
         _apply(snapshot, action, cat_id, amount, day, note, number, confirm_repeat)
-    except (ValueError, psycopg.IntegrityError, psycopg.errors.RaiseException):
+    except (ValueError, psycopg.IntegrityError, psycopg.errors.RaiseException) as exc:
         if action in ("save", "delete"):
             entity = "transactions"
             key = number
@@ -243,11 +243,12 @@ def apply(
                 ).fetchone()
                 key = row[0] if row else None
             conn.execute(
-                "INSERT INTO audit_log(action,entity,object_id,result) VALUES (%s,%s,%s,'Отказ')",
+                "INSERT INTO audit_log(action,entity,object_id,result,after_data) VALUES (%s,%s,%s,'Отказ',jsonb_build_object('Причина',%s::text))",
                 (
                     "edit" if action == "save" and number is not None else action,
                     entity,
                     key,
+                    str(exc) if isinstance(exc, ValueError) else "Изменение нарушает ограничения базы данных.",
                 ),
             )
         raise
