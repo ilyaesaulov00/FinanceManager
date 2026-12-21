@@ -29,3 +29,4 @@ Thumbs.db
 *.bundle
 !accounts.sql
 !.streamlit/config.toml
+!tests/fixtures/pre_accounts.sql

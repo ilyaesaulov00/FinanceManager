@@ -1,6 +1,7 @@
 """Проверки на временной схеме PostgreSQL. Запуск через python test_storage.py."""
 
 import os
+from pathlib import Path
 import unittest
 from datetime import date
 from getpass import getpass
@@ -22,7 +23,7 @@ today = date.today()
     __name__ == "__main__" or os.getenv("FINANCE_TEST_DB") == "1",
     "Запустите python test_storage.py",
 )
-class DatabaseCase(unittest.TestCase):
+class IsolatedSchema(unittest.TestCase):
     def setUp(self):
         real_connect = db.connect
         schema = sql.Identifier("test_" + uuid4().hex)
@@ -41,6 +42,41 @@ class DatabaseCase(unittest.TestCase):
 
         self.addCleanup(cleanup)
         self.enterContext(patch.object(db, "connect", isolated))
+
+
+class MigrationTests(IsolatedSchema):
+    def test_pre_accounts_upgrade(self):
+        fixture = Path(__file__).parent / "tests" / "fixtures" / "pre_accounts.sql"
+        with db.connect() as conn:
+            conn.execute(fixture.read_text(encoding="utf-8"))
+            conn.execute("""INSERT INTO transactions(category_id,amount,transaction_date)
+                SELECT id,30000,current_date FROM categories WHERE name='Зарплата'""")
+            conn.execute("""INSERT INTO budgets(category_id,period,limit_amount)
+                SELECT id,date_trunc('month',current_date),15000 FROM categories WHERE name='Продукты'""")
+            conn.execute("INSERT INTO goals VALUES(1,'Ноутбук',35000,10000)")
+            conn.execute("UPDATE goals SET reserved_amount=12000")
+            conn.execute("UPDATE goals SET reserved_amount=10000")
+
+        password = uuid4().hex
+        db.init(("owner", password, "Владелец"))
+        db.init()
+        token = accounts.login("owner", password)
+        self.addCleanup(accounts.session.reset, accounts.session.set(token))
+        _, items, limits, goal = db.read()
+        self.assertEqual([item.amount for item in items], [30000])
+        self.assertEqual([limit.limit for limit in limits], [15000])
+        self.assertEqual((goal.name, goal.target, goal.reserved), ("Ноутбук", 35000, 10000))
+        self.assertEqual([e[1] for e in reversed(db.events())],
+                         ["INSERT", "INSERT", "create", "reserve", "release"])
+        accounts.register("second", password)
+        accounts.session.set(accounts.login("second", password))
+        self.assertEqual(db.read()[1:], ([], [], None))
+        self.assertEqual(db.events(), [])
+
+
+class DatabaseCase(IsolatedSchema):
+    def setUp(self):
+        super().setUp()
         self.password = uuid4().hex
         db.init(("owner", self.password, "Владелец"))
         self.token = accounts.login("owner", self.password)
@@ -227,6 +263,47 @@ class AccessTests(DatabaseCase):
 
 
 class StorageTests(DatabaseCase):
+    def test_reserve_filter(self):
+        import views
+        from unittest.mock import MagicMock
+
+        self.income()
+        db.apply(db.read(), "create", amount=1000, note="Цель")
+        db.apply(db.read(), "reserve", amount=100)
+        with self.assertRaises(ValueError):
+            db.apply(db.read(), "reserve", amount=1001)
+        events = db.events()
+        for result in ("Успех", "Отказ"):
+            with self.subTest(result=result), patch.object(views, "st") as ui:
+                filters = [MagicMock() for _ in range(3)]
+                for col, value in zip(filters, ("Цель", "Пополнение", result)):
+                    col.selectbox.return_value = value
+                ui.columns.side_effect = [filters, [MagicMock(), MagicMock()]]
+                ui.selectbox.return_value = 0
+                views.audit(events)
+                rows = ui.dataframe.call_args.args[0]
+                self.assertEqual(len(rows), 1)
+                self.assertEqual(rows[0]["Результат"], result)
+                self.assertEqual(rows[0]["Действие"], "Пополнение")
+
+    def test_goal_audit(self):
+        self.income()
+        db.apply(db.read(), "create", amount=1000, note="Цель")
+        with self.assertRaises(ValueError):
+            db.apply(db.read(), "reserve", amount=1001)
+        db.apply(db.read(), "reserve", amount=1000)
+        db.apply(db.read(), "release", amount=250)
+        db.apply(db.read(), "reserve", amount=250)
+        db.apply(db.read(), "buy", self.food, day=today)
+        db.apply(db.read(), "create", amount=500, note="Вторая цель")
+        db.apply(db.read(), "cancel")
+        events = list(reversed(db.events()))
+        self.assertEqual([(e[1], e[4]) for e in events if e[2] == "goals"], [
+            ("create", "Успех"), ("reserve", "Отказ"), ("reserve", "Успех"),
+            ("release", "Успех"), ("reserve", "Успех"), ("buy", "Успех"),
+            ("create", "Успех"), ("cancel", "Успех")])
+        self.assertEqual([e[1] for e in events if e[2] == "transactions"], ["INSERT", "INSERT"])
+
     def test_seed(self):
         with db.connect() as conn:
             before = conn.execute("SELECT last_value FROM categories_id_seq").fetchone()

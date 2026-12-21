@@ -22,6 +22,9 @@ class OverviewTest(unittest.TestCase):
         self.assertEqual(points[0], (date(2023, 12, 1), 80))
         self.assertEqual([v for _, v in points[-3:]], [50, 60, 60])
 
+    def test_empty_observer(self):
+        self.assertIn("Нет операций для просмотра", recent([], readonly=True))
+
     def test_empty(self):
         self.assertIn("Пока расходов нет", ring({}))
         self.assertIn("первого дохода", recent([]))
