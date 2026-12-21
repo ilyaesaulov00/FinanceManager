@@ -178,3 +178,40 @@
  .stApp [data-testid="stMetricValue"]{white-space:normal;overflow-wrap:anywhere}
  .stApp [data-testid="stMainBlockContainer"]{padding-top:56px}
 }
+
+/* Управление на небольших экранах */
+[data-testid="stSidebarCollapsedControl"]{top:8px;left:12px}
+[data-testid="stSidebarCollapsedControl"] button{min-width:44px;min-height:44px;border-radius:12px;background:#fff;box-shadow:0 1px 5px #0001}
+[data-testid="stSidebarCollapsedControl"] button::after{content:"Меню";font-size:14px;font-weight:550;margin-right:8px}
+.stApp:has([data-testid="stSidebarCollapsedControl"]) [data-testid="stMainBlockContainer"]{padding-top:68px}
+@media(max-width:999px){
+ [data-testid="stSidebarCollapseButton"]{visibility:visible!important;opacity:1!important}
+ [data-testid="stSidebar"]{max-width:min(310px,88vw)!important}
+ .stApp [data-testid="stMainBlockContainer"]{padding-top:66px}
+ .stApp input{font-size:16px}
+ .stApp button[kind]{min-height:44px}
+ .stApp .st-key-menu button[kind]{padding-block:8px}
+ .st-key-panel [data-testid="stHorizontalBlock"]:has(.st-key-flt_query),
+ .st-key-panel [data-testid="stHorizontalBlock"]:has(.st-key-flt_low),
+ .st-key-panel [data-testid="stHorizontalBlock"]:has(.st-key-flt_order){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .st-key-panel [data-testid="stHorizontalBlock"]:has([class*="st-key-flt_"])>[data-testid="stColumn"]{min-width:0!important;width:100%!important}
+ .st-key-panel [data-testid="stColumn"]:has(.st-key-flt_categories),
+ .st-key-panel [data-testid="stColumn"]:has(.st-key-flt_dates),
+ .st-key-panel [data-testid="stHorizontalBlock"]:has(.st-key-flt_order)>[data-testid="stColumn"]:last-child{grid-column:1/-1}
+}
+@media(max-width:460px){
+ .st-key-panel [data-testid="stHorizontalBlock"]:has(.st-key-flt_query){grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:end}
+ .st-key-panel [data-testid="stHorizontalBlock"]:has(.st-key-flt_order){grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}
+ .stApp [data-testid="stDialog"] [role="dialog"]{max-width:96vw;padding:16px}
+ .stApp [data-testid="stDialog"] [data-testid="stForm"]{padding:10px}
+ .recent b:last-child{max-width:48%;overflow-wrap:anywhere}
+ .gsummary>div:first-child{min-width:0;overflow-wrap:anywhere}
+ .legendline span{text-align:right;overflow-wrap:anywhere}
+ .flows{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .flows>div,.flows>div>div{min-width:0}
+}
+@container(max-width:440px){
+ .trend text{font-size:19px}
+ .trend .day-1,.trend .day-3,.trend .day-5,.trend .tick-1,.trend .tick-3{display:none}
+ .trend text[x="0"]{font-size:17px}
+}

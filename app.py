@@ -114,7 +114,7 @@ def journal(cats, items, submit):
 
 def budget_page(cats, items, limits, submit):
     a, b = st.columns(2)
-    period = a.date_input("Любой день нужного месяца", date.today()).replace(day=1)
+    period = a.date_input("Любой день нужного месяца", date.today(), format="DD.MM.YYYY").replace(day=1)
     query = b.text_input("Поиск по названию категории")
     choices = {i: c.name for i, c in cats.items() if not c.is_income()}
     if not choices:

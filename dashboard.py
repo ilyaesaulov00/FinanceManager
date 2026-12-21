@@ -74,13 +74,13 @@ def line(points):
             if abs(val) < 1000000
             else f"{val / 1000000:.1f} млн"
         )
-        grid += f'<path d="M84 {y(val)}H576" stroke="#e9e9ee" stroke-dasharray="4 4"/><text x="0" y="{y(val) + 4}">{label}</text>'
+        grid += f'<path d="M84 {y(val)}H576" stroke="#e9e9ee" stroke-dasharray="4 4"/><text class="tick-{i}" x="0" y="{y(val) + 4}">{label}</text>'
     step = max(1, len(points) // 5)
     for i in range(0, len(points), step):
         d = points[i][0]
         if i and i + step / 2 >= len(points) and i != len(points) - 1:
             continue
-        grid += f'<text x="{x(i)}" y="175" text-anchor="middle">{d.day} {MONTHS[d.month - 1]}</text>'
+        grid += f'<text class="day-{i // step}" x="{x(i)}" y="175" text-anchor="middle">{d.day} {MONTHS[d.month - 1]}</text>'
     return f'''<svg class="trend" viewBox="0 0 601 184" role="img" aria-label="Общий баланс по дням в рублях">
     <defs><linearGradient id="shade" x2="0" y2="1"><stop stop-color="#656371" stop-opacity=".19"/><stop offset="1" stop-color="#656371" stop-opacity="0"/></linearGradient></defs>
     {grid}<polygon points="84,152 {path} {end},152" fill="url(#shade)"/>
