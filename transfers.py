@@ -114,3 +114,55 @@ def import_csv(name, data, *, confirm=False, snapshot=None):
                 db.save_item(conn, saved, cid, import_key=key)
             entry["Причина"] = ""
     return result
+
+
+def bulk(snapshot, numbers, action, category_id=None):
+    if action not in ("bulk_delete", "bulk_category"):
+        raise ValueError("Неизвестная команда")
+    if (
+        not numbers
+        or any(type(n) is not int or n <= 0 or n > 2147483647 for n in numbers)
+        or len(set(numbers)) != len(numbers)
+    ):
+        raise ValueError("Выберите неповторяющиеся номера операций")
+    result = []
+    with locked() as (conn, uid, state):
+        if snapshot != state:
+            raise ValueError("Данные изменились. Проверьте выбор повторно.")
+        cats, items, _, goal = state
+        reserved = goal.reserved if goal else 0
+        target = cats.get(category_id)
+        conn.execute("SELECT set_config('finance.batch',%s,true)", (action,))
+        for number in numbers:
+            error = ""
+            try:
+                current = operations.find(items, number)
+                new = None
+                if action == "bulk_category":
+                    if target is None:
+                        raise ValueError("Выберите категорию")
+                    if current.category.kind != target.kind:
+                        raise ValueError("Нельзя менять тип операции")
+                    if current.category == target:
+                        raise ValueError("Категория уже назначена")
+                    new = replace(current, category=target)
+                    if operations.duplicate(items, new):
+                        raise ValueError("Возникнет дубликат")
+                items = operations.change(items, number, new, reserved)
+            except ValueError as exc:
+                error = str(exc)
+                conn.execute(
+                    """INSERT INTO audit_log(action,entity,object_id,result,after_data)
+                    VALUES(%s,'transactions',%s,'Отказ',jsonb_build_object('Причина',%s::text))""",
+                    (action, number, error),
+                )
+            else:
+                if new is None:
+                    conn.execute(
+                        "DELETE FROM transactions WHERE owner_id=%s AND id=%s",
+                        (uid, number),
+                    )
+                else:
+                    db.save_item(conn, new, category_id, editing=True)
+            result.append({"Номер": number, "Причина": error})
+    return result

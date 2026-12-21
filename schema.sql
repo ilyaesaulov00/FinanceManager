@@ -76,6 +76,13 @@ DECLARE
  event_code text := TG_OP;
  goal_action text := current_setting('finance.goal_action', true);
 BEGIN
+ IF TG_TABLE_NAME='transactions' THEN
+    IF TG_OP='DELETE' AND current_setting('finance.batch',true)='bulk_delete' THEN
+        event_code := 'bulk_delete';
+    ELSIF TG_OP='UPDATE' AND current_setting('finance.batch',true)='bulk_category' THEN
+        event_code := 'bulk_category';
+    END IF;
+ END IF;
  IF TG_TABLE_NAME = 'goals' THEN
     IF TG_OP = 'INSERT' THEN
         event_code := 'create';

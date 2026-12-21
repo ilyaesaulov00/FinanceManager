@@ -67,4 +67,56 @@ def page(state):
             del st.session_state["outcome"]
             st.rerun()
         return
-    upload(state)
+    mode = st.radio(
+        "Раздел",
+        ["Импорт CSV", "Групповые действия"],
+        horizontal=True,
+        label_visibility="collapsed",
+    )
+    if mode == "Импорт CSV":
+        upload(state)
+    else:
+        group(state)
+
+
+def group(state):
+    cats, items, _, _ = state
+    if not items:
+        st.info("Операций пока нет")
+        return
+    labels = {
+        t.id: f"№{t.id} · {t.day} · {t.category.name} · {t.signed()} ₽ · {t.note}"
+        for t in items
+    }
+    selected = st.multiselect(
+        "Операции",
+        list(labels),
+        format_func=labels.get,
+        placeholder="Поиск по номеру, категории или комментарию",
+    )
+    st.subheader(f"Выбрано · {len(selected)}")
+    action = st.radio("Действие", ["Сменить категорию", "Удалить"], horizontal=True)
+    change = action == "Сменить категорию"
+    cid = (
+        st.selectbox("Новая категория", list(cats), format_func=lambda i: cats[i].name)
+        if change
+        else None
+    )
+    if not selected:
+        return
+    st.caption(
+        "Проверка идёт в порядке выбора. Допустимые изменения сохранятся, остальные будут отклонены."
+    )
+    key = sha256(repr((selected, action, cid, state)).encode()).hexdigest()
+    confirm = st.checkbox(
+        "Подтверждаю смену категории"
+        if change
+        else "Подтверждаю удаление выбранных записей",
+        key=key,
+    )
+    if st.button("Применить", type="primary", disabled=not confirm):
+        done(
+            transfers.bulk(
+                state, selected, "bulk_category" if change else "bulk_delete", cid
+            )
+        )
