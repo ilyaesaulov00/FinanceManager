@@ -17,6 +17,7 @@ ICONS = {
     "Профиль": "M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21a8 7 0 0 1 16 0",
     "Администрирование": "M12 2l9 4v5c0 5-5 9-9 11-4-2-9-6-9-11V6z M8 12l3 3 5-6",
     "Выйти": "M10 3H4v18h6 M9 12h12l-5-5 M21 12l-5 5",
+    "Данные": "M3 4h18v16H3z M3 9h18 M9 9v11 M15 9v11 M3 14h18",
     "Продукты": "M2 4h3l3 12h11l3-9H6 M10 20h.3 M18 20h.3",
     "Транспорт": "M6 4h12l3 8v6H3v-6z M4 12h16 M6 18v2 M18 18v2 M7 15h1 M16 15h1",
     "Жильё": "M3 11l9-8 9 8v10h-6v-7H9v7H3z",
@@ -61,7 +62,7 @@ def sidebar(user, role, pages, count, demo):
                     st.divider()
                 st.button(
                     page,
-                    key=f"link{i}",
+                    key=f"link{list(ICONS).index(page)}",
                     type="primary" if page == current else "secondary",
                     on_click=navigate,
                     args=(page,),

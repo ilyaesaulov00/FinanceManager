@@ -74,7 +74,7 @@ def new_id(db):
     ).fetchone()[0]
 
 
-def save_item(db, item, cat_id, editing=False):
+def save_item(db, item, cat_id, editing=False, import_key=None):
     params = (cat_id, item.amount, item.day, item.note, item.id)
     if editing:
         db.execute(
@@ -84,9 +84,9 @@ def save_item(db, item, cat_id, editing=False):
         )
     else:
         db.execute(
-            """INSERT INTO transactions(category_id,amount,transaction_date,description,id)
-            VALUES (%s,%s,%s,%s,%s)""",
-            params,
+            """INSERT INTO transactions(category_id,amount,transaction_date,description,id,import_key)
+            VALUES (%s,%s,%s,%s,%s,%s)""",
+            (*params, import_key),
         )
 
 

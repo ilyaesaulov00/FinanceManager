@@ -8,6 +8,7 @@ import account_views as ui
 import accounts as auth
 import budgets
 import dashboard
+import data_views
 import db
 import design
 import operations
@@ -227,6 +228,8 @@ def main():
     ]
     if user.role == "admin":
         pages.append("Администрирование")
+    if not readonly:
+        pages.append("Данные")
     page, logout = design.sidebar(
         user,
         auth.ROLES[user.role],
@@ -251,6 +254,8 @@ def main():
             "Режим наблюдателя. Доступен просмотр собственных данных без изменений и выгрузки."
         )
     snapshot = db.read()
+    if page == "Данные" and not readonly:
+        return data_views.page(snapshot)
     previous = st.session_state.get("snapshot", snapshot)
     st.session_state["snapshot"] = snapshot
     cats, items, limits, goal = snapshot

@@ -30,3 +30,4 @@ Thumbs.db
 !accounts.sql
 !.streamlit/config.toml
 !tests/fixtures/pre_accounts.sql
+!examples/*.csv

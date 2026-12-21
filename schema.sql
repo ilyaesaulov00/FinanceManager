@@ -110,3 +110,7 @@ UPDATE audit_log SET action=CASE
  THEN 'reserve' ELSE 'release' END
  WHERE entity='goals' AND result='Успех' AND action='UPDATE'
  AND (after_data->>'reserved_amount')::numeric <> (before_data->>'reserved_amount')::numeric;
+
+ALTER TABLE transactions ADD COLUMN IF NOT EXISTS import_key text;
+CREATE UNIQUE INDEX IF NOT EXISTS imported_lines ON transactions(owner_id,import_key)
+ WHERE import_key IS NOT NULL;
