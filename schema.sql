@@ -121,3 +121,13 @@ UPDATE audit_log SET action=CASE
 ALTER TABLE transactions ADD COLUMN IF NOT EXISTS import_key text;
 CREATE UNIQUE INDEX IF NOT EXISTS imported_lines ON transactions(owner_id,import_key)
  WHERE import_key IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS finance_backups (
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ owner_id integer NOT NULL REFERENCES users(id),
+ created_at timestamptz NOT NULL,
+ automatic boolean NOT NULL,
+ payload bytea NOT NULL,
+ checksum text NOT NULL
+);
+CREATE INDEX IF NOT EXISTS backup_owner ON finance_backups(owner_id,id);

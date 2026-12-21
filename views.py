@@ -166,7 +166,12 @@ def analytics(items):
 
 
 def audit(events):
-    entities = {"transactions": "Операция", "goals": "Цель", "budgets": "Бюджет"}
+    entities = {
+        "transactions": "Операция",
+        "goals": "Цель",
+        "budgets": "Бюджет",
+        "backup": "Копия",
+    }
     actions = {
         "INSERT": "Создание",
         "UPDATE": "Изменение",
@@ -183,6 +188,7 @@ def audit(events):
         "release": "Снятие",
         "buy": "Покупка",
         "bulk_delete": "Массовое удаление",
+        "restore": "Восстановление",
         "bulk_category": "Массовая смена категории",
     }
     if not events:

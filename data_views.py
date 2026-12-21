@@ -1,5 +1,8 @@
 """Экран управления личными данными."""
 
+import json
+import backups
+
 from hashlib import sha256
 from pathlib import Path
 import streamlit as st
@@ -69,12 +72,14 @@ def page(state):
         return
     mode = st.radio(
         "Раздел",
-        ["Импорт CSV", "Групповые действия"],
+        ["Импорт CSV", "Групповые действия", "Резервные копии"],
         horizontal=True,
         label_visibility="collapsed",
     )
     if mode == "Импорт CSV":
         upload(state)
+    elif mode == "Резервные копии":
+        copies(state)
     else:
         group(state)
 
@@ -120,3 +125,47 @@ def group(state):
                 state, selected, "bulk_category" if change else "bulk_delete", cid
             )
         )
+
+
+def copies(state):
+    st.subheader("Мои резервные копии")
+    st.caption(
+        "Личные операции, бюджеты и цель. Журнал и учётная запись сохраняются отдельно."
+    )
+    if st.button("Создать копию", type="primary"):
+        num = backups.create()
+        st.success(f"Сохранена копия №{num}")
+    entries = backups.listing()
+    if not entries:
+        st.info("У вас пока нет копий")
+        return
+    labels = {
+        i: f"№{i} · {d.astimezone():%d.%m.%Y %H:%M:%S %z} · "
+        + ("До восстановления" if auto else "Вручную")
+        for i, d, auto in entries
+    }
+    key = st.selectbox("Доступные копии", list(labels), format_func=labels.get)
+    data = backups.verified_file(key)
+    body = json.loads(data)
+    with st.container(border=True):
+        st.write("Проверка пройдена · SHA-256 и структура файла")
+        a, b, c = st.columns(3)
+        a.metric("Операции", len(body["items"]))
+        b.metric("Бюджеты", len(body["budgets"]))
+        c.metric("Цель", "Есть" if body["goal"] else "Нет")
+        st.download_button(
+            "Скачать JSON", data, f"finance-{key}.json", "application/json"
+        )
+    st.warning(
+        "Восстановление заменит ваши финансовые данные. Перед заменой автоматически создаётся ещё одна копия."
+    )
+    check = st.checkbox(
+        f"Восстановить данные из копии №{key}",
+        key=sha256(data + repr(state).encode()).hexdigest(),
+    )
+    if st.button("Восстановить", disabled=not check):
+        num = backups.restore(key, state, confirmed=check)
+        st.session_state["flash"] = (
+            f"Данные восстановлены. Предыдущее состояние сохранено в копии №{num}"
+        )
+        st.rerun()
