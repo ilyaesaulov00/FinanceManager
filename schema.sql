@@ -72,9 +72,25 @@ CREATE INDEX IF NOT EXISTS audit_owner ON audit_log(owner_id,id);
 CREATE INDEX IF NOT EXISTS inbox_owner ON notifications(user_id,id);
 
 CREATE OR REPLACE FUNCTION finance_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+ event_code text := TG_OP;
+ goal_action text := current_setting('finance.goal_action', true);
 BEGIN
+ IF TG_TABLE_NAME = 'goals' THEN
+    IF TG_OP = 'INSERT' THEN
+        event_code := 'create';
+    ELSIF TG_OP = 'UPDATE' THEN
+        IF NEW.reserved_amount > OLD.reserved_amount THEN
+            event_code := 'reserve';
+        ELSIF NEW.reserved_amount < OLD.reserved_amount THEN
+            event_code := 'release';
+        END IF;
+    ELSIF TG_OP = 'DELETE' AND goal_action IN ('buy','cancel') THEN
+        event_code := goal_action;
+    END IF;
+ END IF;
  INSERT INTO audit_log(owner_id,action,entity,object_id,result,before_data,after_data)
- VALUES (COALESCE(NEW.owner_id,OLD.owner_id),TG_OP,TG_TABLE_NAME,COALESCE(NEW.id,OLD.id),'Успех',to_jsonb(OLD),to_jsonb(NEW));
+ VALUES (COALESCE(NEW.owner_id,OLD.owner_id),event_code,TG_TABLE_NAME,COALESCE(NEW.id,OLD.id),'Успех',to_jsonb(OLD),to_jsonb(NEW));
  RETURN NULL;
 END;
 $$;
@@ -85,3 +101,12 @@ CREATE OR REPLACE TRIGGER audit_budgets AFTER INSERT OR UPDATE OR DELETE
  ON budgets FOR EACH ROW EXECUTE FUNCTION finance_audit();
 CREATE OR REPLACE TRIGGER audit_goals AFTER INSERT OR UPDATE OR DELETE
  ON goals FOR EACH ROW EXECUTE FUNCTION finance_audit();
+
+-- У старых удалений нет надёжного признака покупки или отмены.
+UPDATE audit_log SET action='create'
+ WHERE entity='goals' AND result='Успех' AND action='INSERT';
+UPDATE audit_log SET action=CASE
+ WHEN (after_data->>'reserved_amount')::numeric > (before_data->>'reserved_amount')::numeric
+ THEN 'reserve' ELSE 'release' END
+ WHERE entity='goals' AND result='Успех' AND action='UPDATE'
+ AND (after_data->>'reserved_amount')::numeric <> (before_data->>'reserved_amount')::numeric;

@@ -133,6 +133,8 @@ def write_goal(db, action, goal, items, amount, note, category, day, cat_id):
         save_item(db, result[-1], cat_id)
     else:
         raise ValueError("Неизвестная команда")
+    # Для покупки и отмены SQL одинаков. Контекст живёт до конца транзакции.
+    db.execute("SELECT set_config('finance.goal_action', %s, true)", (action,))
     if goal is None:
         db.execute(
             "DELETE FROM goals WHERE owner_id=current_setting('finance.uid')::integer"
