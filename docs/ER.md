@@ -48,6 +48,15 @@ erDiagram
     users ||--o{ budgets : "задаёт"
     users ||--o| goals : "резервирует"
     users ||--o{ audit_log : "история"
+    users ||--o{ finance_backups : "сохраняет"
+    finance_backups {
+        bigint id PK
+        int owner_id FK
+        timestamptz created_at
+        boolean automatic
+        bytea payload
+        text checksum
+    }
     categories ||--o{ transactions : "категория"
     categories ||--o{ budgets : "лимит"
     transactions {
@@ -57,6 +66,7 @@ erDiagram
         numeric amount
         date transaction_date
         varchar description
+        text import_key
     }
     categories {
         int id PK
@@ -91,3 +101,5 @@ erDiagram
 ```
 
 Справочник категорий общий. Ограничение UNIQUE(owner_id, category_id, period) позволяет разным пользователям иметь лимиты в одной категории. Для цели ключом стал owner_id, прежнее поле id=1 сохранено для совместимости. Поле object_id в журнале не связано внешним ключом с удаляемыми записями. Старые события переносятся первому владельцу. Таблицы доступа создаёт [accounts.sql](../accounts.sql), финансовые таблицы и триггеры — [schema.sql](../schema.sql). Оба файла запускает run.py в одной транзакции вместе с созданием первого администратора.
+
+Уникальный частичный индекс по (owner_id, import_key) действует для импортированных записей. Ключ состоит из SHA-256 исходного CSV и номера строки. Для ручных операций значение NULL. В finance_backups.payload хранится JSON в UTF-8, checksum содержит SHA-256 этих байтов. Копии сохраняются независимо от удаления финансовых записей.
