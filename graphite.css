@@ -99,3 +99,33 @@
 [data-testid="stSidebarUserContent"]>div>div>.stVerticalBlock{min-height:calc(100dvh - 60px)}
 [data-testid="stSidebarUserContent"] [data-testid="stVerticalBlockBorderWrapper"]:has(> .st-key-identity){margin-top:auto}
 .stApp button[kind="primary"]:disabled{background:#d7d7dc;color:#56565c;cursor:not-allowed}
+
+/* Профиль и выход занимают разные строки при любой высоте меню. */
+.stApp .st-key-identity{gap:12px;padding-top:16px;flex-shrink:0}
+.st-key-identity .person{min-height:48px;padding:4px 10px;line-height:1.55}
+.st-key-identity .person div{min-width:0}
+.st-key-identity .st-key-link9{margin-top:5px}
+[data-testid="stSidebar"] .st-key-link9 button{min-height:44px}
+[data-testid="stSidebarUserContent"]>div>div>.stVerticalBlock{gap:14px}
+.st-key-menu,.st-key-identity{flex:none}
+.st-key-mailhead .stButton{display:flex;justify-content:flex-end}
+.st-key-mailhead p{margin:0}
+.stApp [class*="st-key-letter_"]{background:#fff;border:1px solid var(--stroke);border-radius:16px;padding:16px 10px 16px 20px;box-shadow:var(--lift)}
+[class*="st-key-letter_"] [data-testid="stHorizontalBlock"]{flex-wrap:nowrap;gap:8px}
+[class*="st-key-letter_"] [data-testid="stColumn"]:first-child{min-width:0!important;flex:1 1 0!important}
+[class*="st-key-letter_"] [data-testid="stColumn"]:last-child{min-width:44px!important;flex:0 0 44px!important}
+.letter{font-size:16px;line-height:1.5;overflow-wrap:anywhere}
+.letter small{display:block;color:#686873;margin-bottom:4px;font-size:13px}
+.letter s{color:#71717b;text-decoration-thickness:1px}
+.stApp [class*="st-key-dot_"] button[kind],.checked{height:44px;width:44px;min-width:44px;border:0;border-radius:50%;display:grid;place-items:center;background:transparent;color:#72727d;padding:0}
+.stApp [class*="st-key-dot_"] button[kind]:hover{background:#eeeef2}
+[class*="st-key-dot_"] button p{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+[class*="st-key-dot_"] button::before{content:"";display:block;width:13px;height:13px;border-radius:50%;background:#27272c;box-shadow:0 0 0 5px #efeff2}
+[class*="st-key-dot_"] button>div{position:absolute}
+.checked{background:#f4f4f6;width:24px;height:24px;min-width:24px;margin:10px;font-size:14px}
+@media(max-width:640px){
+ .st-key-mailhead [data-testid="stHorizontalBlock"]{gap:8px}
+ .st-key-mailhead [data-testid="stColumn"]{flex:1 1 100%!important}
+ .stApp [class*="st-key-letter_"]{padding:14px 6px 14px 14px}
+ .letter{font-size:15px}
+}

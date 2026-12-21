@@ -1,5 +1,6 @@
 """Экраны доступа и управления аккаунтом."""
 
+from html import escape
 import streamlit as st
 import accounts as auth
 import design
@@ -78,22 +79,28 @@ def profile(user):
 
 def inbox(messages):
     unread = sum(row[-1] is None for row in messages)
-    a, b = st.columns(2)
-    a.write(f"Непрочитанных **{unread}** из **{len(messages)}**")
-    if b.button("Отметить все прочитанными", disabled=not unread):
-        auth.mark_read()
-        st.rerun()
     if not messages:
         st.info("Уведомлений пока нет")
+        return
+    with st.container(key="mailhead"):
+        a, b = st.columns(2, vertical_alignment="center")
+        a.write(f"Непрочитанных **{unread}** из **{len(messages)}**")
+        if b.button("Отметить все прочитанными", disabled=not unread, key="read_all"):
+            auth.mark_read()
+            st.rerun()
     for number, kind, body, stamp, seen in messages:
-        with st.container(border=True):
-            left, right = st.columns([3, 1])
-            status = "Прочитано" if seen else "Новое"
-            left.caption(
-                f"{stamp.astimezone():%d.%m.%Y %H:%M}   ·   {kind}   ·   {status}"
+        with st.container(key=f"letter_{number}"):
+            left, right = st.columns([9, 1], vertical_alignment="center")
+            title = escape(body)
+            if seen:
+                title = f"<s>{title}</s>"
+            left.html(
+                f'<div class="letter"><small>{stamp.astimezone():%d.%m.%Y %H:%M} · {escape(kind)}</small>'
+                f'<div>{title}</div></div>'
             )
-            left.write(body)
-            if not seen and right.button("Прочитано", key=f"read{number}"):
+            if seen:
+                right.html('<div class="checked" title="Прочитано" aria-label="Прочитано">✓</div>')
+            elif right.button("Отметить прочитанным", key=f"dot_{number}"):
                 auth.mark_read(number)
                 st.rerun()
 

@@ -71,7 +71,7 @@ def sidebar(user, role, pages, count, demo):
         if count:
             st.html(f'<style>.st-key-link6 button::after{{content:"{count}";}}</style>')
         with st.container(key="identity"):
-            html(
+            st.html(
                 f'<div class="person"><span>{escape(user.name[0].upper())}</span><div><b>{escape(user.name)}</b><small>{role}</small></div></div>'
             )
             logout = st.button("Выйти", key="link9", use_container_width=True)
