@@ -98,3 +98,4 @@
 @media(max-width:480px){.legendline{font-size:12px}.soft{font-size:12px}.st-key-goalcard .stHorizontalBlock,.st-key-recent .stHorizontalBlock{flex-wrap:nowrap}.st-key-recent h3{font-size:17px}.st-key-recent .stColumn:first-child,.st-key-goalcard .stColumn:first-child{min-width:62%}.st-key-recent .stColumn:last-child,.st-key-goalcard .stColumn:last-child{min-width:31%}.recent{font-size:13px}}
 [data-testid="stSidebarUserContent"]>div>div>.stVerticalBlock{min-height:calc(100dvh - 60px)}
 [data-testid="stSidebarUserContent"] [data-testid="stVerticalBlockBorderWrapper"]:has(> .st-key-identity){margin-top:auto}
+.stApp button[kind="primary"]:disabled{background:#d7d7dc;color:#56565c;cursor:not-allowed}

@@ -1,11 +1,12 @@
 """Личные снимки финансов. Копии, учётная запись и журнал не откатываются."""
 
 import json
-from datetime import datetime, date, timezone
+from datetime import date, datetime, timezone
 from hashlib import sha256
+
 import accounts
 import db
-from models import Transaction, Budget, Goal
+from models import Budget, Goal, Transaction
 from operations import available
 from transfers import locked
 

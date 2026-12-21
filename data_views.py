@@ -1,13 +1,14 @@
 """Экран управления личными данными."""
 
 import json
-import backups
-
 from hashlib import sha256
 from pathlib import Path
+
 import streamlit as st
-from reports import encode
+
+import backups
 import transfers
+from reports import encode
 
 
 def show_result(rows, preview=False):
@@ -20,6 +21,7 @@ def show_result(rows, preview=False):
             for r in rows
         ],
         hide_index=True,
+        column_config={"Причина": st.column_config.TextColumn(width="large")},
         use_container_width=True,
     )
     if errors:
@@ -93,6 +95,7 @@ def group(state):
         t.id: f"№{t.id} · {t.day} · {t.category.name} · {t.signed()} ₽ · {t.note}"
         for t in items
     }
+    by_id = {t.id: t for t in items}
     selected = st.multiselect(
         "Операции",
         list(labels),
@@ -100,6 +103,21 @@ def group(state):
         placeholder="Поиск по номеру, категории или комментарию",
     )
     st.subheader(f"Выбрано · {len(selected)}")
+    if selected:
+        st.dataframe(
+            [
+                {
+                    "№": t.id,
+                    "Дата": t.day,
+                    "Категория": t.category.name,
+                    "Сумма": str(t.signed()),
+                    "Комментарий": t.note,
+                }
+                for t in (by_id[i] for i in selected)
+            ],
+            hide_index=True,
+            use_container_width=True,
+        )
     action = st.radio("Действие", ["Сменить категорию", "Удалить"], horizontal=True)
     change = action == "Сменить категорию"
     cid = (

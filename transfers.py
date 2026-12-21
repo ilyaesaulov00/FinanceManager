@@ -63,7 +63,7 @@ def candidate(row, cats, number):
     for field, value in zip(FIELDS[:4], (day, kind, label, amount)):
         if not value:
             raise ValueError("Не заполнено поле «" + field + "»")
-    if len(day) != 10:
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day):
         raise ValueError("Ожидается дата ГГГГ-ММ-ДД")
     try:
         day = date.fromisoformat(day)
