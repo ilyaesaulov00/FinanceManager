@@ -94,7 +94,7 @@ def filters(cats, items):
 
 def analytics(items):
     if not items:
-        st.info("Добавьте доход или расход для расчёта показателей.")
+        st.info("Пока нет операций для расчёта показателей.")
         return
     dates = st.date_input(
         "Период отчёта",

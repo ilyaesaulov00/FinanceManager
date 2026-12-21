@@ -17,7 +17,7 @@ from views import analytics, audit, filters, rub
 
 def history(items):
     if not items:
-        st.info("Операций нет. Добавьте доход или измените фильтры.")
+        st.info("Нет операций для отображения.")
         return
     st.dataframe(
         [
@@ -90,7 +90,10 @@ def add_dialog(cats, submit):
 def journal(cats, items, submit):
     with st.container(key="panel"):
         filtered = filters(cats, items)
-    history(filtered)
+    if items and not filtered:
+        st.info("По выбранным фильтрам операций нет. Измените условия поиска.")
+    else:
+        history(filtered)
     if not submit:
         return
     labels = {
@@ -290,7 +293,7 @@ def main():
             "＋ Добавить операцию", type="primary", use_container_width=True
         ):
             add_dialog(cats, submit)
-        dashboard.overview(items, goal, period)
+        dashboard.overview(items, goal, period, readonly=readonly)
     elif page == "Операции":
         journal(cats, items, submit)
     elif page == "Бюджеты":

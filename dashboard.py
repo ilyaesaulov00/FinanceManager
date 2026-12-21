@@ -107,7 +107,9 @@ def ring(categories):
     return f'<div class="piebox"><div class="ring"><svg viewBox="0 0 180 180" aria-hidden="true">{segments}</svg><strong>{cash(total)}</strong></div><div class="legend">{legend}</div></div>'
 
 
-def recent(items):
+def recent(items, readonly=False):
+    if readonly and not items:
+        return '<div class="blank">Нет операций для просмотра.</div>'
     result = ""
     for t in items[:3]:
         title = t.note.strip() or t.category.name
@@ -150,7 +152,7 @@ def shortcut(title, action, target):
     )
 
 
-def overview(items, goal, period):
+def overview(items, goal, period, readonly=False):
     today = date.today()
     points = series(items, today, period)
     metrics, categories, _ = summary(items, points[0][0], today)
@@ -175,7 +177,10 @@ def overview(items, goal, period):
     a, b = st.columns([1.23, 1])
     with a, st.container(key="recent"):
         shortcut("Последние операции", "Все", "Операции")
-        html(recent(items))
+        html(recent(items, readonly))
     with b, st.container(key="goalcard"):
         shortcut("Цель", "Открыть", "Цель")
-        html(goal_card(goal))
+        if readonly and not goal:
+            st.caption("Активной цели нет")
+        else:
+            html(goal_card(goal))
