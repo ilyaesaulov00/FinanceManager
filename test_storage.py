@@ -278,13 +278,15 @@ class StorageTests(DatabaseCase):
                 filters = [MagicMock() for _ in range(3)]
                 for col, value in zip(filters, ("Цель", "Пополнение", result)):
                     col.selectbox.return_value = value
-                ui.columns.side_effect = [filters, [MagicMock(), MagicMock()]]
-                ui.selectbox.return_value = 0
-                views.audit(events)
-                rows = ui.dataframe.call_args.args[0]
-                self.assertEqual(len(rows), 1)
-                self.assertEqual(rows[0]["Результат"], result)
-                self.assertEqual(rows[0]["Действие"], "Пополнение")
+                ui.columns.return_value = filters
+                views.audit(events, db.read()[0])
+                markup = ui.html.call_args.args[0]
+                self.assertEqual(markup.count('class="eventrow"'), 1)
+                self.assertIn("Успешно" if result == "Успех" else "Отклонено", markup)
+                self.assertIn("пополнение", markup.lower())
+                self.assertNotIn("owner_id", markup)
+                self.assertNotIn("Причина не записана", markup)
+                ui.json.assert_not_called()
 
     def test_goal_audit(self):
         self.income()
