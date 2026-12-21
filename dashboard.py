@@ -142,7 +142,7 @@ def goal_card(goal):
 
 def shortcut(title, action, target):
     left, right = st.columns([2, 1], vertical_alignment="center")
-    left.subheader(title)
+    left.html(f'<h3 class="card-title">{escape(title)}</h3>')
     right.button(
         action + "  →",
         key="go" + target,
@@ -174,13 +174,14 @@ def overview(items, goal, period, readonly=False):
             "\n    ", ""
         )
     )
-    a, b = st.columns([1.23, 1])
-    with a, st.container(key="recent"):
-        shortcut("Последние операции", "Все", "Операции")
-        html(recent(items, readonly))
-    with b, st.container(key="goalcard"):
-        shortcut("Цель", "Открыть", "Цель")
-        if readonly and not goal:
-            st.caption("Активной цели нет")
-        else:
-            html(goal_card(goal))
+    with st.container(key="overviewBottom"):
+        a, b = st.columns([1.55, 1])
+        with a, st.container(key="recent"):
+            shortcut("Последние операции", "Все", "Операции")
+            html(recent(items, readonly))
+        with b, st.container(key="goalcard"):
+            shortcut("Цель", "Открыть", "Цель")
+            if readonly and not goal:
+                st.caption("Активной цели нет")
+            else:
+                html(goal_card(goal))

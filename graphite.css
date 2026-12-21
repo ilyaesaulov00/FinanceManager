@@ -54,7 +54,9 @@
 .stApp [data-testid="stDataFrame"]{border-radius:13px;overflow:hidden}
 .st-key-panel [data-testid="stForm"]{border:0;padding:0;box-shadow:none}
 @media(max-width:768px){[data-testid="stMainBlockContainer"]{padding:3.3rem 16px 2rem}.stApp .st-key-entry{padding:22px;margin-top:3vh}.stApp [data-testid="stMetric"]{padding:12px}.stApp h1{overflow-wrap:anywhere}}
-.dash{margin-bottom:16px;display:grid;grid-template-columns:1.55fr 1fr;gap:16px}
+.stApp{--overview-columns:minmax(0,1.55fr) minmax(0,1fr)}
+.dash{margin-bottom:16px}
+.dash,.st-key-overviewBottom>[data-testid="stHorizontalBlock"]{display:grid;grid-template-columns:var(--overview-columns);gap:16px}
 .tile,.st-key-recent,.st-key-goalcard{background:white;border:1px solid var(--stroke);border-radius:22px;box-shadow:var(--lift);padding:24px;min-width:0}
 .tile,.st-key-goalcard,.st-key-recent{container-type:inline-size}
 .tile{display:flex;flex-direction:column}
@@ -76,7 +78,7 @@
 .legendline{font-size:14px;line-height:1.9;gap:9px}
 .legendline i{width:10px;height:10px;border-radius:50%}
 .legendline span{margin-left:auto;font-weight:550}
-.st-key-recent,.st-key-goalcard{padding:16px 24px 18px;gap:4px;min-height:256px}
+.st-key-recent,.st-key-goalcard{gap:12px;justify-content:flex-start}
 .st-key-recent h3,.st-key-goalcard h3{padding:0}
 .st-key-recent button[kind],.st-key-goalcard button[kind]{background:transparent!important;justify-content:flex-end;color:#555560;border:none;padding:0;box-shadow:none}
 .st-key-recent button[kind]:hover,.st-key-goalcard button[kind]:hover{color:#000}
@@ -93,8 +95,8 @@
 .trackrow>div{height:9px;border-radius:10px;overflow:hidden;background:#ededf0;flex:1}
 .trackrow i{height:100%;background:#34343b;border-radius:10px;display:block}
 .blank{min-height:135px;margin:auto;display:grid;place-items:center;text-align:center;color:#76767f;font-size:15px}
-@media(max-width:1100px){.tile,.st-key-recent,.st-key-goalcard{padding:16px}.flows .glyph{display:none}.dash{grid-template-columns:1.2fr 1fr}.legendline{font-size:13px}}
-@media(max-width:850px){.dash{grid-template-columns:1fr}.piebox{flex-direction:row;align-items:center}.ring{width:36%;margin:0}.legend{flex:1}.st-key-recent,.st-key-goalcard{min-height:unset}}
+@media(max-width:1100px){.tile,.st-key-recent,.st-key-goalcard{padding:16px}.flows .glyph{display:none}.stApp{--overview-columns:minmax(0,1.2fr) minmax(0,1fr)}.legendline{font-size:13px}}
+@media(max-width:850px){.stApp{--overview-columns:minmax(0,1fr)}.piebox{flex-direction:row;align-items:center}.ring{width:36%;margin:0}.legend{flex:1}}
 @media(max-width:480px){.legendline{font-size:12px}.soft{font-size:12px}.st-key-goalcard .stHorizontalBlock,.st-key-recent .stHorizontalBlock{flex-wrap:nowrap}.st-key-recent h3{font-size:17px}.st-key-recent .stColumn:first-child,.st-key-goalcard .stColumn:first-child{min-width:62%}.st-key-recent .stColumn:last-child,.st-key-goalcard .stColumn:last-child{min-width:31%}.recent{font-size:13px}}
 [data-testid="stSidebarUserContent"]>div>div>.stVerticalBlock{min-height:calc(100dvh - 60px)}
 [data-testid="stSidebarUserContent"] [data-testid="stVerticalBlockBorderWrapper"]:has(> .st-key-identity){margin-top:auto}
@@ -229,3 +231,30 @@
  .eventrow time{font-size:12px}
  .eventrow span{font-size:11px;padding:3px 7px}
 }
+
+/* Общая сетка и одинаковая строка заголовка в нижних карточках обзора. */
+.st-key-overviewBottom>[data-testid="stHorizontalBlock"]>[data-testid="stColumn"]{width:100%!important;min-width:0!important}
+.st-key-overviewBottom [data-testid="stVerticalBlockBorderWrapper"]:has(.card-title),
+.st-key-overviewBottom [data-testid="stVerticalBlock"]:has(.card-title){height:100%}
+.st-key-overviewBottom :is(.st-key-recent,.st-key-goalcard){
+ display:grid;grid-template-rows:auto 1fr;grid-template-columns:minmax(0,1fr);align-items:start;gap:12px;
+}
+.st-key-overviewBottom :is(.st-key-recent,.st-key-goalcard)>:last-child{align-self:center}
+.st-key-overviewBottom [data-testid="stHorizontalBlock"]:has(.card-title):not(:has(.st-key-recent)){
+ display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:8px;align-items:center;
+}
+.st-key-overviewBottom [data-testid="stHorizontalBlock"]:not(:has(.st-key-recent))>[data-testid="stColumn"]{width:100%!important;min-width:0!important}
+.st-key-overviewBottom .card-title,.expenses>h3{margin:0;padding:0;line-height:26px}
+.st-key-overviewBottom button[kind]{min-height:26px;line-height:26px}
+.st-key-overviewBottom button[kind] p{margin:0;line-height:26px}
+.st-key-overviewBottom .gsummary{min-height:130px}
+.st-key-overviewBottom .art{max-height:126px}
+@media(max-width:850px){
+ .st-key-overviewBottom button[kind]{min-height:40px}
+ .st-key-overviewBottom .gsummary{min-height:104px}
+}
+/* Streamlit компенсирует отступ абзаца отрицательным полем у Markdown.
+   Внутри карточек нет абзаца, поэтому компенсация здесь не нужна. */
+.st-key-overviewBottom .stElementContainer:has(.stMarkdown),
+.st-key-overviewBottom .stMarkdown,
+.st-key-overviewBottom [data-testid="stMarkdownContainer"]{margin-bottom:0!important}
