@@ -96,10 +96,12 @@ def inbox(messages):
                 title = f"<s>{title}</s>"
             left.html(
                 f'<div class="letter"><small>{stamp.astimezone():%d.%m.%Y %H:%M} · {escape(kind)}</small>'
-                f'<div>{title}</div></div>'
+                f"<div>{title}</div></div>"
             )
             if seen:
-                right.html('<div class="checked" title="Прочитано" aria-label="Прочитано">✓</div>')
+                right.html(
+                    '<div class="checked" title="Прочитано" aria-label="Прочитано">✓</div>'
+                )
             elif right.button("Отметить прочитанным", key=f"dot_{number}"):
                 auth.mark_read(number)
                 st.rerun()

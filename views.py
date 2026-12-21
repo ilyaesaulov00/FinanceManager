@@ -1,4 +1,5 @@
 import csv
+from html import escape
 from datetime import date
 
 import streamlit as st
@@ -92,13 +93,47 @@ def filters(cats, items):
     return filtered
 
 
+def _bar(value, maximum, color):
+    width = float(value / maximum) * 100 if maximum else 0
+    return f'<div class="rail" aria-hidden="true"><i class="{color}" style="width:{width:.4f}%"></i></div>'
+
+
+def category_chart(categories):
+    maximum = max(categories.values(), default=0)
+    parts = []
+    for label, value in categories.items():
+        parts.append(
+            f'<div class="plotrow"><div class="plotlabel"><span>{escape(label)}</span><b>{rub(value)}</b></div>{_bar(value, maximum, "cost")}</div>'
+        )
+    return '<div class="plot">' + "".join(parts) + "</div>"
+
+
+def monthly_chart(months):
+    names = "Январь Февраль Март Апрель Май Июнь Июль Август Сентябрь Октябрь Ноябрь Декабрь".split()
+    maximum = max((max(pair) for pair in months.values()), default=0)
+    parts = []
+    for month, (income, expense) in months.items():
+        year, num = month.split("-")
+        parts.append(f'<div class="plotrow"><b>{names[int(num) - 1]} {year}</b>')
+        for name, value, color in (
+            ("Доходы", income, "earned"),
+            ("Расходы", expense, "spent"),
+        ):
+            parts.append(
+                f'<div class="monthline"><span>{name}</span>{_bar(value, maximum, color)}<b>{rub(value)}</b></div>'
+            )
+        parts.append("</div>")
+    return '<div class="plot monthly">' + "".join(parts) + "</div>"
+
+
 def analytics(items):
     if not items:
         st.info("Пока нет операций для расчёта показателей.")
         return
     dates = st.date_input(
         "Период отчёта",
-        (min(t.day for t in items), date.today()),
+        key="periodPicker",
+        value=(min(t.day for t in items), date.today()),
         format="DD.MM.YYYY",
         min_value=date(1900, 1, 1),
         max_value=date.today(),
@@ -110,11 +145,11 @@ def analytics(items):
     if not months:
         st.info("За этот период операций нет.")
         return
-    for offset in (0, 3):
-        for col, (label, value) in zip(
-            st.columns(3), list(metrics.items())[offset : offset + 3]
-        ):
-            col.metric(label, value if isinstance(value, int) else rub(value))
+    cards = "".join(
+        f"<div><span>{escape(label)}</span><strong>{value if isinstance(value, int) else rub(value)}</strong></div>"
+        for label, value in metrics.items()
+    )
+    st.html(f'<div class="summarygrid">{cards}</div>')
     st.caption(
         "Разница равна доходам за вычетом расходов за период. Средний расход рассчитан на одну покупку."
     )
@@ -122,37 +157,12 @@ def analytics(items):
     with left, st.container(key="chartA"):
         st.subheader("Расходы по категориям")
         if categories:
-            st.bar_chart(
-                {
-                    "Категория": list(categories),
-                    "Расходы": [float(x) for x in categories.values()],
-                },
-                x="Категория",
-                y="Расходы",
-                color="#636371",
-                height=255,
-            )
-            st.dataframe(
-                [{"Категория": k, "Расходы": rub(v)} for k, v in categories.items()],
-                hide_index=True,
-                use_container_width=True,
-            )
+            st.html(category_chart(categories))
         else:
             st.info("В периоде есть только поступления.")
     with right, st.container(key="chartB"):
         st.subheader("Движение по месяцам")
-        st.bar_chart(
-            {
-                "Месяц": list(months),
-                "Доходы": [float(x[0]) for x in months.values()],
-                "Расходы": [float(x[1]) for x in months.values()],
-            },
-            x="Месяц",
-            y=["Доходы", "Расходы"],
-            stack=False,
-            color=["#87ad9d", "#bc8c7c"],
-            height=255,
-        )
+        st.html(monthly_chart(months))
         st.caption("Показаны месяцы, в которых были операции.")
         download(
             "Скачать отчёт · CSV",
