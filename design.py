@@ -18,6 +18,7 @@ ICONS = {
     "Администрирование": "M12 2l9 4v5c0 5-5 9-9 11-4-2-9-6-9-11V6z M8 12l3 3 5-6",
     "Выйти": "M10 3H4v18h6 M9 12h12l-5-5 M21 12l-5 5",
     "Данные": "M3 4h18v16H3z M3 9h18 M9 9v11 M15 9v11 M3 14h18",
+    "Категории": "M3 3h9l9 9-9 9-9-9z M7 7h1v1H7z",
     "Продукты": "M2 4h3l3 12h11l3-9H6 M10 20h.3 M18 20h.3",
     "Транспорт": "M6 4h12l3 8v6H3v-6z M4 12h16 M6 18v2 M18 18v2 M7 15h1 M16 15h1",
     "Жильё": "M3 11l9-8 9 8v10h-6v-7H9v7H3z",
@@ -58,7 +59,7 @@ def sidebar(user, role, pages, count, demo):
         html(LOGO)
         with st.container(key="menu"):
             for i, page in enumerate(pages):
-                if i == 6:
+                if page == "Уведомления":
                     st.divider()
                 st.button(
                     page,

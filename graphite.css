@@ -258,3 +258,17 @@
 .st-key-overviewBottom .stElementContainer:has(.stMarkdown),
 .st-key-overviewBottom .stMarkdown,
 .st-key-overviewBottom [data-testid="stMarkdownContainer"]{margin-bottom:0!important}
+
+.stApp .st-key-catalog{background:white;border:1px solid var(--stroke);border-radius:20px;padding:22px;gap:12px}
+[class*="st-key-catrow_"]{border-top:1px solid var(--stroke);padding-top:12px}
+.cat-item{display:flex;align-items:center;gap:12px;line-height:1.55;overflow-wrap:anywhere}
+.cat-item i{font-size:20px;font-style:normal}
+.cat-item small{display:block;color:#65656b;font-size:13px}
+.st-key-catalog [class*="st-key-catrow_"] [data-testid="stHorizontalBlock"]{display:grid;grid-template-columns:minmax(0,1fr) 145px;gap:10px}
+.st-key-catalog [class*="st-key-catrow_"] [data-testid="stColumn"]{width:100%!important;min-width:0!important}
+@media(max-width:660px){
+ .stApp .st-key-catalog{padding:14px}
+ .st-key-catalog [class*="st-key-catrow_"] [data-testid="stHorizontalBlock"]{grid-template-columns:minmax(0,1fr) 117px}
+ .cat-item i{display:none}
+ .st-key-catalog [class*="st-key-catrow_"] button[kind]{padding-inline:6px}
+}

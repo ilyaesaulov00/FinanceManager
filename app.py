@@ -7,6 +7,8 @@ import streamlit as st
 import account_views as ui
 import accounts as auth
 import budgets
+import categories
+import category_views
 import dashboard
 import data_views
 import db
@@ -36,6 +38,12 @@ def history(items):
 
 
 def edit_form(cats, submit, selected=None):
+    cats = categories.select(cats)
+    if selected and selected.category.archived_at:
+        st.info(
+            "Категория этой операции в архиве. Восстановите её для редактирования или назначьте активную категорию через групповые действия."
+        )
+        return
     number = selected.id if selected else None
     with st.form(f"operation_{number}"):
         left, right = st.columns(2)
@@ -114,7 +122,9 @@ def journal(cats, items, submit):
 
 def budget_page(cats, items, limits, submit):
     a, b = st.columns(2)
-    period = a.date_input("Любой день нужного месяца", date.today(), format="DD.MM.YYYY").replace(day=1)
+    period = a.date_input(
+        "Любой день нужного месяца", date.today(), format="DD.MM.YYYY"
+    ).replace(day=1)
     query = b.text_input("Поиск по названию категории")
     choices = {i: c.name for i, c in cats.items() if not c.is_income()}
     if not choices:
@@ -219,6 +229,7 @@ def main():
     pages = [
         "Обзор",
         "Операции",
+        "Категории",
         "Бюджеты",
         "Цель",
         "Аналитика",
@@ -254,6 +265,8 @@ def main():
             "Режим наблюдателя. Доступен просмотр собственных данных без изменений и выгрузки."
         )
     snapshot = db.read()
+    if page == "Категории":
+        return category_views.page(snapshot[0], readonly)
     if page == "Данные" and not readonly:
         return data_views.page(snapshot)
     previous = st.session_state.get("snapshot", snapshot)
@@ -303,14 +316,14 @@ def main():
         journal(cats, items, submit)
     elif page == "Бюджеты":
         with st.container(key="panel"):
-            budget_page(cats, items, limits, submit)
+            budget_page(categories.select(cats), items, limits, submit)
     elif page == "История действий":
         with st.container(key="panel"):
             audit(db.events(), cats)
     elif page == "Аналитика":
         analytics(items)
     else:
-        goal_page(cats, items, goal, submit)
+        goal_page(categories.select(cats), items, goal, submit)
 
 
 if __name__ == "__main__":
