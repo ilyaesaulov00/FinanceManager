@@ -96,6 +96,8 @@ def restore(key, snapshot, *, confirmed=False):
             raise ValueError("Данные изменились. Проверьте копию повторно")
         _, body = _load(conn, uid, key, state[0])
         safety = _create(conn, uid, state, True)
+        # Только для текущей транзакции. При откате флаг исчезнет автоматически.
+        conn.execute("SET LOCAL finance.restoring = 'on'")
         conn.execute("DELETE FROM transactions WHERE owner_id=%s", (uid,))
         conn.execute("DELETE FROM budgets WHERE owner_id=%s", (uid,))
         conn.execute("DELETE FROM goals WHERE owner_id=%s", (uid,))
@@ -114,6 +116,7 @@ def restore(key, snapshot, *, confirmed=False):
                 "INSERT INTO goals(id,name,target_amount,reserved_amount) VALUES(1,%s,%s,%s)",
                 body["goal"],
             )
+        conn.execute("SET LOCAL finance.restoring = 'off'")
         conn.execute(
             "INSERT INTO audit_log(action,entity,object_id,result) VALUES('restore','backup',%s,'Успех')",
             (key,),

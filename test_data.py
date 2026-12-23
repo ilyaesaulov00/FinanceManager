@@ -121,6 +121,20 @@ class DataTests(DatabaseCase):
         backups.restore(safety, db.read(), confirmed=True)
         self.assertEqual(changed, db.read())
 
+    def test_restore_one_event(self):
+        self.load()
+        db.apply(db.read(), "add_budget", self.food, 5000, date.today())
+        db.apply(db.read(), "create", note="Учёба", amount=8000)
+        key = backups.create()
+        self.income()
+        previous = db.events()
+        backups.restore(key, db.read(), confirmed=True)
+        events = db.events()
+        self.assertEqual(events[1:], previous)
+        self.assertEqual(events[0][1:5], ("restore", "backup", key, "Успех"))
+        db.apply(db.read(), "reserve", amount=100)
+        self.assertEqual(db.events()[0][1:3], ("reserve", "goals"))
+
     def test_corrupt(self):
         self.income()
         key = backups.create()
@@ -180,7 +194,9 @@ class DataTests(DatabaseCase):
             conn.execute(
                 "CREATE TRIGGER interrupt BEFORE INSERT ON transactions FOR EACH ROW EXECUTE FUNCTION abort_insert()"
             )
+        previous = db.events()
         with self.assertRaises(psycopg.errors.RaiseException):
             backups.restore(key, current, confirmed=True)
+        self.assertEqual(db.events(), previous)
         self.assertEqual(db.read(), current)
         self.assertEqual(len(backups.listing()), 1)

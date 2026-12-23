@@ -76,6 +76,10 @@ DECLARE
  event_code text := TG_OP;
  goal_action text := current_setting('finance.goal_action', true);
 BEGIN
+ -- Замена данных из копии фиксируется одним событием в backups.restore.
+ IF current_setting('finance.restoring', true) = 'on' THEN
+    RETURN NULL;
+ END IF;
  IF TG_TABLE_NAME='transactions' THEN
     IF TG_OP='DELETE' AND current_setting('finance.batch',true)='bulk_delete' THEN
         event_code := 'bulk_delete';
