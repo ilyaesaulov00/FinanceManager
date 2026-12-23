@@ -97,8 +97,10 @@ def add_dialog(cats, submit):
 
 
 def journal(cats, items, submit):
-    with st.container(key="panel"):
-        filtered = filters(cats, items)
+    with st.container(key="operationFilters"):
+        with st.expander("Поиск, фильтры и CSV", expanded=False):
+            filtered = filters(cats, items)
+    st.write(f"Найдено **{len(filtered)}** из **{len(items)}**")
     if items and not filtered:
         st.info("По выбранным фильтрам операций нет. Измените условия поиска.")
     else:

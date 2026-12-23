@@ -77,7 +77,6 @@ def filters(cats, items):
         order,
         direction == "По убыванию",
     )
-    st.write(f"Найдено **{len(filtered)}** из **{len(items)}**")
     if items:
         a, b = st.columns(2)
         with a:
