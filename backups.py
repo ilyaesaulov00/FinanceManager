@@ -78,7 +78,7 @@ def _load(conn, uid, key, cats):
             {(b.period, b.category) for b in limits}
         ) != len(limits):
             raise ValueError
-    except (ValueError, TypeError, KeyError, OverflowError) as exc:
+    except (ValueError, TypeError, KeyError, OverflowError, RecursionError) as exc:
         raise ValueError("Некорректное содержимое резервной копии") from exc
     return data, body
 

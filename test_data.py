@@ -200,3 +200,32 @@ class DataTests(DatabaseCase):
         self.assertEqual(db.events(), previous)
         self.assertEqual(db.read(), current)
         self.assertEqual(len(backups.listing()), 1)
+
+    def test_choose_another_copy(self):
+        from streamlit.testing.v1 import AppTest
+
+        self.income()
+        valid = backups.create()
+        broken = backups.create()
+        with db.connect() as conn:
+            conn.execute("UPDATE finance_backups SET payload=%s WHERE id=%s", (b"bad", broken))
+        app = AppTest.from_string("""
+import accounts, data_views, db, streamlit as st
+accounts.session.set(st.session_state["token"])
+data_views.copies(db.read())
+""")
+        app.session_state["token"] = self.token
+        app.run(timeout=15)
+        self.assertFalse(app.exception)
+        self.assertIn("Выберите другую копию", app.error[0].value)
+        self.assertEqual(app.selectbox[0].value, broken)
+        self.assertFalse(app.checkbox)
+        self.assertFalse(app.get("download_button"))
+        self.assertEqual([b.label for b in app.button], ["Создать копию"])
+        app.selectbox[0].select(valid).run(timeout=15)
+        self.assertFalse(app.exception)
+        self.assertFalse(app.error)
+        self.assertEqual(app.selectbox[0].value, valid)
+        self.assertTrue(app.get("download_button"))
+        self.assertTrue(app.button[-1].disabled)
+        self.assertEqual(len(backups.listing()), 2)

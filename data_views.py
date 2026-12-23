@@ -163,7 +163,11 @@ def copies(state):
         for i, d, auto in entries
     }
     key = st.selectbox("Доступные копии", list(labels), format_func=labels.get)
-    data = backups.verified_file(key)
+    try:
+        data = backups.verified_file(key)
+    except ValueError as exc:
+        st.error(f"Копия №{key} недоступна. {exc}. Выберите другую копию или создайте новую.")
+        return
     body = json.loads(data)
     with st.container(border=True):
         st.write("Проверка пройдена · SHA-256 и структура файла")
