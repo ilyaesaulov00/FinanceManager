@@ -88,6 +88,7 @@ def page(state):
 
 def group(state):
     cats, items, _, _ = state
+    cats = {i: c for i, c in cats.items() if not c.archived_at}
     if not items:
         st.info("Операций пока нет")
         return
@@ -148,7 +149,7 @@ def group(state):
 def copies(state):
     st.subheader("Мои резервные копии")
     st.caption(
-        "Личные операции, бюджеты и цель. Журнал и учётная запись сохраняются отдельно."
+        "Личные операции, категории, бюджеты и цель. Журнал и учётная запись сохраняются отдельно."
     )
     if st.button("Создать копию", type="primary"):
         num = backups.create()
@@ -166,7 +167,9 @@ def copies(state):
     try:
         data = backups.verified_file(key)
     except ValueError as exc:
-        st.error(f"Копия №{key} недоступна. {exc}. Выберите другую копию или создайте новую.")
+        st.error(
+            f"Копия №{key} недоступна. {exc}. Выберите другую копию или создайте новую."
+        )
         return
     body = json.loads(data)
     with st.container(border=True):
@@ -180,6 +183,9 @@ def copies(state):
         )
     st.warning(
         "Восстановление заменит ваши финансовые данные. Перед заменой автоматически создаётся ещё одна копия."
+    )
+    st.caption(
+        "Копия вернёт состояние категорий. Категории, созданные позже, перейдут в архив."
     )
     check = st.checkbox(
         f"Восстановить данные из копии №{key}",

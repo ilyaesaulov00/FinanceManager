@@ -19,7 +19,11 @@ def _create(conn, uid, state, automatic):
     )
     now = datetime.now(timezone.utc)
     body = {
-        "version": 1,
+        "version": 2,
+        "categories": [
+            [i, c.name, c.kind, c.archived_at.isoformat() if c.archived_at else None]
+            for i, c in cats.items()
+        ],
         "owner": uid,
         "created": now.isoformat(),
         "items": [
@@ -51,6 +55,45 @@ def listing():
         ).fetchall()
 
 
+def archive_plan(body, cats):
+    # До появления личных категорий все встроенные категории были активны.
+    if body["version"] == 1:
+        records = [[i, c.name, c.kind, None] for i, c in cats.items() if not c.personal]
+    else:
+        records = body["categories"]
+    seen = set()
+    active = set()
+    kinds = set()
+    archived = {}
+    for i, name, kind, stamp in records:
+        if i in seen or (name, kind) != (cats[i].name, cats[i].kind):
+            raise ValueError
+        seen.add(i)
+        if stamp is None:
+            if name.casefold() in active:
+                raise ValueError
+            active.add(name.casefold())
+            kinds.add(kind)
+        else:
+            when = datetime.fromisoformat(stamp)
+            if not when.tzinfo:
+                raise ValueError
+            archived[i] = when
+    if kinds != {"income", "expense"}:
+        raise ValueError
+    if any(row[1] not in seen for row in body["items"]):
+        raise ValueError
+    for i, period, _ in body["budgets"]:
+        if i not in seen or (
+            i in archived and date.fromisoformat(period) >= date.today().replace(day=1)
+        ):
+            raise ValueError
+    # Категории, появившиеся позже, сохраняем для истории и возврата.
+    for i in cats.keys() - seen:
+        archived[i] = cats[i].archived_at or datetime.now(timezone.utc)
+    return archived
+
+
 def _load(conn, uid, key, cats):
     row = conn.execute(
         "SELECT payload,checksum FROM finance_backups WHERE owner_id=%s AND id=%s FOR SHARE",
@@ -63,9 +106,10 @@ def _load(conn, uid, key, cats):
         raise ValueError("Копия повреждена. Контрольная сумма не совпала")
     try:
         body = json.loads(data)
-        if body["version"] != 1 or body["owner"] != uid:
+        if body["version"] not in (1, 2) or body["owner"] != uid:
             raise ValueError
         datetime.fromisoformat(body["created"])
+        archive_plan(body, cats)
         items = [
             Transaction(i, cats[c], a, date.fromisoformat(d), n)
             for i, c, a, d, n, k in body["items"]
@@ -101,7 +145,13 @@ def restore(key, snapshot, *, confirmed=False):
         conn.execute("DELETE FROM transactions WHERE owner_id=%s", (uid,))
         conn.execute("DELETE FROM budgets WHERE owner_id=%s", (uid,))
         conn.execute("DELETE FROM goals WHERE owner_id=%s", (uid,))
+        plan = archive_plan(body, state[0])
+        conn.execute("DELETE FROM category_archive WHERE owner_id=%s", (uid,))
         with conn.cursor() as cur:
+            cur.executemany(
+                "INSERT INTO category_archive(owner_id,category_id,archived_at) VALUES (%s,%s,%s)",
+                [(uid, i, stamp) for i, stamp in plan.items()],
+            )
             cur.executemany(
                 """INSERT INTO transactions(id,category_id,amount,transaction_date,description,import_key)
                VALUES(%s,%s,%s,%s,%s,%s)""",
