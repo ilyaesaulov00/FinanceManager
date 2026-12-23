@@ -276,3 +276,25 @@
 .st-key-operationFilters details{background:#fff;border:1px solid var(--stroke);border-radius:16px;box-shadow:var(--lift)}
 .st-key-operationFilters summary{min-height:48px;display:flex;align-items:center}
 .st-key-operationFilters summary p{font-weight:600}
+
+[data-testid="stSidebar"] .st-key-home button{padding:6px 4px;margin-bottom:10px;color:var(--ink)}
+[data-testid="stSidebar"] .st-key-home button::before{width:35px;height:35px}
+[data-testid="stSidebar"] .st-key-home button p{font-size:20px;font-weight:700;letter-spacing:-.7px}
+.st-key-goalActions{container-type:inline-size}
+.st-key-goalActions :is(.st-key-panel,[data-testid="stForm"]){min-height:100%}
+.st-key-goalActions [data-testid="stForm"] .stHorizontalBlock{
+ display:grid;grid-template-columns:1fr 1.4fr;gap:8px
+}
+.st-key-goalActions [data-testid="stForm"] .stColumn{width:100%!important;min-width:0!important}
+.st-key-goalActions [data-testid="stForm"] button{min-height:44px;padding:4px}
+@container(max-width:720px){
+ .st-key-goalActions>.stHorizontalBlock{display:grid;grid-template-columns:minmax(0,1fr)}
+ .st-key-goalActions>.stHorizontalBlock>.stColumn{width:100%!important;min-width:0!important}
+}
+@container(max-width:310px){
+ .st-key-goalActions button p{font-size:12px}
+}
+@container(min-width:721px){
+ .st-key-goalActions>.stHorizontalBlock{align-items:stretch}
+ .st-key-goalActions .stColumn div:has(:is(.st-key-panel,[data-testid="stForm"])){height:100%}
+}

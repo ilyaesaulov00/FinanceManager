@@ -190,21 +190,31 @@ def goal_page(cats, items, goal, submit):
             if st.form_submit_button("Создать цель", type="primary"):
                 submit("create", amount=amount, note=name)
     else:
-        st.subheader("Прогноз накоплений")
-        st.caption("Осталось накопить " + rub(goal.remaining()))
-        months, reason = forecast(goal, items, today)
-        st.info((f"Прогноз: {months} мес. · " if months else "") + reason)
-        st.caption(
-            "Расчёт по последним полным месяцам после месяца первой записи, максимум за три. Весь свободный остаток направляется на цель."
-        )
+        with st.container(key="goalActions"):
+            if submit:
+                controls, prediction = st.columns(2)
+                with controls.form("reserve", clear_on_submit=True):
+                    st.subheader("Резерв")
+                    st.caption("Доступно " + rub(operations.available(items, goal.reserved)))
+                    amount = st.text_input("Сумма, ₽", placeholder="0,00")
+                    deposit, withdraw = st.columns([1, 1.4], gap="small")
+                    if deposit.form_submit_button("Отложить", type="primary", use_container_width=True):
+                        submit("reserve", amount=amount)
+                    if withdraw.form_submit_button("Снять из резерва", use_container_width=True):
+                        submit("release", amount=amount)
+            else:
+                prediction = st.container()
+            with prediction.container(key="panel"):
+                st.subheader("Прогноз накоплений")
+                st.caption("Осталось накопить " + rub(goal.remaining()))
+                months, reason = forecast(goal, items, today)
+                st.write((f"Прогноз на {months} мес. · " if months else "") + reason)
+                st.caption(
+                    "Учитываем до трёх полных месяцев после месяца первой операции. "
+                    "Предполагаем, что весь свободный остаток идёт на цель."
+                )
         if not submit:
             return
-        with st.form("reserve", clear_on_submit=True):
-            amount = st.text_input("Сумма, ₽")
-            if st.form_submit_button("Отложить", type="primary"):
-                submit("reserve", amount=amount)
-            if st.form_submit_button("Снять из резерва"):
-                submit("release", amount=amount)
         if not goal.remaining():
             cat = st.selectbox("Категория покупки", expenses, format_func=label)
             if st.checkbox("Подтверждаю списание и закрытие цели") and st.button(

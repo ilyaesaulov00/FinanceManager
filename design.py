@@ -27,7 +27,8 @@ ICONS = {
     "in": "M18 6L6 18 M6 8v10h10",
     "out": "M6 18L18 6 M8 6h10v10",
 }
-LOGO = """<div class="brand"><svg width="35" height="35" viewBox="0 0 36 36"><rect width="36" height="36" rx="11" fill="#222326"/><path d="M6 23L14 10H19L11 23ZM14 26L23 10H28L19 26ZM23 26L29 16V26Z" fill="white"/></svg>Мои финансы</div>"""
+LOGO_ICON = """<svg xmlns="http://www.w3.org/2000/svg" width="35" height="35" viewBox="0 0 36 36"><rect width="36" height="36" rx="11" fill="#222326"/><path d="M6 23L14 10H19L11 23ZM14 26L23 10H28L19 26ZM23 26L29 16V26Z" fill="white"/></svg>"""
+LOGO = f'<div class="brand">{LOGO_ICON}Мои финансы</div>'
 
 
 def icon(name, color="currentColor"):
@@ -41,6 +42,8 @@ def html(value):
 
 def style():
     css = Path(__file__).with_name("graphite.css").read_text(encoding="utf-8")
+    logo = quote(LOGO_ICON, safe="")
+    css += f'.st-key-home button::before{{background-image:url("data:image/svg+xml,{logo}")}}'
     for idx, name in enumerate(ICONS):
         svg = quote(icon(name, "#343438"), safe="")
         css += f'.st-key-link{idx} button::before{{background-image:url("data:image/svg+xml,{svg}")}}'
@@ -56,7 +59,10 @@ def sidebar(user, role, pages, count, demo):
     if current not in pages:
         current = "Обзор"
     with st.sidebar:
-        html(LOGO)
+        st.button(
+            "Мои финансы", key="home", on_click=navigate, args=("Обзор",),
+            use_container_width=True,
+        )
         with st.container(key="menu"):
             for i, page in enumerate(pages):
                 if page == "Уведомления":
