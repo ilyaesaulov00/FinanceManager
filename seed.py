@@ -27,7 +27,12 @@ def seed():
             "SELECT EXISTS(SELECT FROM transactions) OR EXISTS(SELECT FROM audit_log) OR EXISTS(SELECT FROM goals) OR EXISTS(SELECT FROM budgets)"
         ).fetchone()[0]:
             return
-        ids = {name: i for i, name in conn.execute("SELECT id,name FROM categories")}
+        ids = {
+            name: i
+            for i, name in conn.execute(
+                "SELECT id,name FROM categories WHERE owner_id IS NULL"
+            )
+        }
         today = date.today()
         rows = []
         for offset in range(3, -1, -1):

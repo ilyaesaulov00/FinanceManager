@@ -23,15 +23,26 @@ CREATE TABLE IF NOT EXISTS goals (
  target_amount numeric(14,2) NOT NULL CHECK(target_amount>0),
  reserved_amount numeric(14,2) NOT NULL CHECK(reserved_amount BETWEEN 0 AND target_amount)
 );
+-- NULL означает встроенную категорию, доступную всем пользователям.
+ALTER TABLE categories ADD COLUMN IF NOT EXISTS owner_id integer REFERENCES users(id);
+ALTER TABLE categories DROP CONSTRAINT IF EXISTS categories_name_key;
+CREATE UNIQUE INDEX IF NOT EXISTS builtin_category ON categories(name) WHERE owner_id IS NULL;
+CREATE INDEX IF NOT EXISTS category_owner ON categories(owner_id);
+CREATE TABLE IF NOT EXISTS category_archive (
+ owner_id integer NOT NULL REFERENCES users(id),
+ category_id integer NOT NULL REFERENCES categories(id),
+ archived_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY(owner_id, category_id)
+);
 INSERT INTO categories(name,type)
  SELECT seed.name,seed.kind FROM (VALUES
  ('Зарплата','income'),('Стипендия','income'),('Прочие доходы','income'),
  ('Продукты','expense'),('Транспорт','expense'),('Жильё','expense'),
  ('Техника','expense'),('Развлечения','expense'),('Прочие расходы','expense')
 ) AS seed(name,kind)
- WHERE NOT EXISTS (SELECT 1 FROM categories c WHERE c.name=seed.name)
+ WHERE NOT EXISTS (SELECT 1 FROM categories c WHERE c.owner_id IS NULL AND c.name=seed.name)
  ORDER BY seed.kind DESC, seed.name
- ON CONFLICT(name) DO NOTHING;
+ ON CONFLICT(name) WHERE owner_id IS NULL DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS audit_log (
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -135,3 +146,22 @@ CREATE TABLE IF NOT EXISTS finance_backups (
  checksum text NOT NULL
 );
 CREATE INDEX IF NOT EXISTS backup_owner ON finance_backups(owner_id,id);
+
+-- Защита при записи в обход форм. Исторические строки возвращаются с копией.
+CREATE OR REPLACE FUNCTION finance_category_check() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF NOT EXISTS (SELECT FROM categories WHERE id=NEW.category_id
+               AND (owner_id IS NULL OR owner_id=NEW.owner_id)) THEN
+    RAISE EXCEPTION 'Категория недоступна' USING ERRCODE='23503';
+ END IF;
+ IF current_setting('finance.restoring',true) IS DISTINCT FROM 'on'
+ AND EXISTS(SELECT FROM category_archive
+            WHERE owner_id=NEW.owner_id AND category_id=NEW.category_id) THEN
+    RAISE EXCEPTION 'Категория в архиве' USING ERRCODE='23514';
+ END IF;
+ RETURN NEW;
+END $$;
+CREATE OR REPLACE TRIGGER check_tx_category BEFORE INSERT OR UPDATE ON transactions
+ FOR EACH ROW EXECUTE FUNCTION finance_category_check();
+CREATE OR REPLACE TRIGGER check_budget_category BEFORE INSERT OR UPDATE ON budgets
+ FOR EACH ROW EXECUTE FUNCTION finance_category_check();

@@ -1,4 +1,5 @@
 import activity_view
+import categories
 import csv
 from html import escape
 from datetime import date
@@ -48,7 +49,7 @@ def filters(cats, items):
     a, b, c = st.columns([2, 1, 1.3])
     categories = a.multiselect(
         "Категории",
-        [v.name for v in cats.values()],
+        list(dict.fromkeys(v.name for v in cats.values())),
         placeholder="Все категории",
         key="flt_categories",
     )
@@ -182,8 +183,10 @@ def audit(events, cats):
         "goals": "Цель",
         "budgets": "Бюджет",
         "backup": "Копия",
+        "categories": "Категория",
     }
     actions = {
+        **categories.ACTIONS,
         "INSERT": "Создание",
         "UPDATE": "Изменение",
         "DELETE": "Удаление",

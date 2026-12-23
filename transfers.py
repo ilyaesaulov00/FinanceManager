@@ -72,6 +72,7 @@ def candidate(row, cats, number):
     if label not in cats:
         raise ValueError("Категория не найдена")
     cid, category = cats[label]
+    category.require_active()
     if kind != ("Доход" if category.is_income() else "Расход"):
         raise ValueError("Тип не соответствует категории")
     if re.match(r"^'\s*[=+@-]", note):
@@ -87,6 +88,9 @@ def import_csv(name, data, *, confirm=False, snapshot=None):
             raise ValueError("Данные изменились. Проверьте предпросмотр повторно.")
         cats, items, _, goal = state
         by_name = {cat.name: (key, cat) for key, cat in cats.items()}
+        by_name.update(
+            {cat.name: (key, cat) for key, cat in cats.items() if not cat.archived_at}
+        )
         reserved = goal.reserved if goal else 0
         base = max((t.id for t in items), default=0)
         keys = {
@@ -141,6 +145,7 @@ def bulk(snapshot, numbers, action, category_id=None):
                 if action == "bulk_category":
                     if target is None:
                         raise ValueError("Выберите категорию")
+                    target.require_active()
                     if current.category.kind != target.kind:
                         raise ValueError("Нельзя менять тип операции")
                     if current.category == target:

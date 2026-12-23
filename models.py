@@ -2,7 +2,7 @@
 
 import re
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 
@@ -34,6 +34,13 @@ def title(name):
 class Category:
     name: str
     kind: str
+    id: int | None = None
+    archived_at: datetime | None = None
+    personal: bool = False
+
+    def require_active(self):
+        if self.archived_at is not None:
+            raise ValueError("Категория в архиве. Сначала восстановите её.")
 
     def __post_init__(self):
         object.__setattr__(self, "name", title(self.name))

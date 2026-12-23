@@ -40,8 +40,13 @@ def init(initial=None):
 
 def _load(db):
     cats = {
-        i: Category(n, k)
-        for i, n, k in db.execute("SELECT id,name,type FROM categories ORDER BY id")
+        i: Category(n, k, i, archived, personal)
+        for i, n, k, archived, personal in db.execute("""
+            SELECT c.id,c.name,c.type,a.archived_at,c.owner_id IS NOT NULL
+            FROM categories c LEFT JOIN category_archive a
+              ON a.category_id=c.id AND a.owner_id=current_setting('finance.uid')::int
+            WHERE c.owner_id IS NULL OR c.owner_id=current_setting('finance.uid')::int
+            ORDER BY c.id""")
     }
     items = [
         Transaction(i, cats[c], a, d, n)
@@ -169,6 +174,8 @@ def _apply(
         limit_actions = ("add_budget", "budget", "delete_budget")
         if action in ("save", "buy", *limit_actions) and category is None:
             raise ValueError("Категория не найдена")
+        if action in ("save", "buy", *limit_actions):
+            category.require_active()
         reserved = goal.reserved if goal else 0
         if action == "save":
             item = Transaction(
@@ -248,7 +255,9 @@ def apply(
                     "edit" if action == "save" and number is not None else action,
                     entity,
                     key,
-                    str(exc) if isinstance(exc, ValueError) else "Изменение нарушает ограничения базы данных.",
+                    str(exc)
+                    if isinstance(exc, ValueError)
+                    else "Изменение нарушает ограничения базы данных.",
                 ),
             )
         raise

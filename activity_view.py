@@ -16,6 +16,9 @@ def amount(v):
 def describe(entity, action, status, before, after, cats):
     old = json.loads(before or "{}", parse_float=Decimal) or {}
     new = json.loads(after or "{}", parse_float=Decimal) or {}
+    if entity == "Категория":
+        label = f"«{new['name']}»" if new.get("name") else ""
+        return " · ".join(filter(None, [action, label, new.get("Причина")]))
     if status == "Отказ":
         return f"{entity} · {action.lower()}. " + new.get(
             "Причина", "Причина не записана."
